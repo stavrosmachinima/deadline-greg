@@ -1,0 +1,472 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>T-Minus</title>
+<style>
+:root{--bg:#0b0d10;--panel:#14181d;--line:#2a323b;--fg:#f2f5f7;--mut:#9aa7b2;--acc:#4cc2ff;--ok:#3ddc84;--amb:#ffb020;--bad:#ff4d4f}
+*{box-sizing:border-box}
+html{font-size:18px}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.4}
+.mono{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+#page{display:flex;min-height:100vh}
+main{flex:1;min-width:0;padding:1rem 1.5rem}
+aside{width:26vw;min-width:300px;max-width:440px;border-left:1px solid var(--line);padding:1rem;background:var(--panel);overflow-y:auto;max-height:100vh;position:sticky;top:0}
+h1{font-size:1.1rem;margin:0 0 .75rem;letter-spacing:.12em;text-transform:uppercase;color:var(--mut)}
+h2{font-size:1rem;margin:1.2rem 0 .4rem;color:var(--mut);text-transform:uppercase;letter-spacing:.08em}
+.banner{padding:.5rem 1rem;border-radius:6px;margin-bottom:.75rem;font-weight:700}
+#simBanner{background:var(--amb);color:#000;text-align:center;letter-spacing:.05em}
+#autoBanner{background:var(--acc);color:#000}
+#replayBadge{background:#b455ff;color:#000;display:inline-block;padding:.15rem .7rem;border-radius:6px;font-weight:700;letter-spacing:.05em}
+[hidden]{display:none!important}
+input,button{font:inherit;color:var(--fg)}
+input{background:#0f1317;border:1px solid var(--line);border-radius:6px;padding:.5rem .7rem}
+input:focus-visible,button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+#task{width:100%}
+#minutes,#simMin{width:6rem}
+button{background:#232b34;border:1px solid #3a4652;border-radius:6px;padding:.55rem 1rem;cursor:pointer}
+button:hover{background:#2d3844}
+button.pri{background:var(--acc);color:#000;border-color:var(--acc);font-weight:700}
+button.pri:hover{background:#7bd3ff}
+button.warn{border-color:var(--amb);color:var(--amb)}
+button:disabled{opacity:.5;cursor:default}
+.row{display:flex;gap:.75rem;align-items:center;flex-wrap:wrap;margin:.6rem 0}
+.lab{color:var(--mut)}
+.err{color:var(--bad);margin:.5rem 0}
+.big{font-size:3.2rem;font-weight:800;line-height:1.1;margin:.5rem 0}
+.big.bad{color:var(--bad)}.big.good{color:var(--ok)}
+.qrow{display:flex;gap:1rem;font-size:1.3rem;margin:.3rem 0}
+.qrow b{width:9rem}.qrow .t{width:5rem;font-weight:700}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:1rem 1.25rem;margin-top:1rem}
+.note{color:var(--mut);font-size:.9rem}
+/* running */
+#countdown{font-size:17vw;font-weight:800;line-height:1;text-align:center;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+#countdown.amb{color:var(--amb)}#countdown.red{color:var(--bad)}
+#runTop{display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap}
+#runTask{color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+#stageBar{display:flex;gap:.4rem;margin:.6rem 0}
+.stg{flex:1;text-align:center;padding:.4rem .2rem;border-radius:6px;border:1px solid var(--line);color:var(--mut);font-size:.95rem}
+.stg.active{border-color:var(--acc);color:#000;background:var(--acc);font-weight:700;animation:pulse 1.2s infinite}
+.stg.done{border-color:var(--ok);color:var(--ok)}
+.stg.skipped{text-decoration:line-through;opacity:.45}
+#runInfo{text-align:center;color:var(--mut);min-height:1.5em}
+#cols{display:grid;grid-template-columns:minmax(260px,2fr) 3fr;gap:1rem;margin-top:1rem}
+@media(max-width:900px){#page{flex-direction:column}aside{width:auto;max-width:none;position:static;max-height:none}#cols{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:.8rem 1rem;min-width:0}
+.panel h2{margin-top:0}
+.grow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:.4rem 0}
+.grow .gl{width:4.5rem;color:var(--mut);font-size:.9rem}
+.dot{width:20px;height:20px;border-radius:50%;border:2px solid #6b7782;position:relative}
+.dot.running{background:var(--acc);border-color:var(--acc);animation:pulse 1s infinite}
+.dot.done{background:var(--ok);border-color:var(--ok)}
+.dot.failed{background:var(--bad);border-color:var(--bad)}
+.dot.cancelled{border-color:#4a535c;opacity:.45}
+.dot.cancelled::after{content:"";position:absolute;left:-3px;right:-3px;top:50%;border-top:2px solid var(--fg);transform:rotate(-45deg)}
+.dot.unv{background:var(--amb);border-color:var(--amb)}
+@keyframes pulse{50%{opacity:.45}}
+#counts{color:var(--mut);font-size:.95rem}
+#log{margin-top:.6rem;font-size:.9rem;color:var(--mut);max-height:10rem;overflow-y:auto}
+#log div{margin:.15rem 0}
+#log .gate{color:var(--amb)}
+#briefLabel{color:var(--acc);font-weight:700}
+#brief{max-height:62vh;overflow-y:auto;font-size:1rem}
+#brief h1,#brief h2,#brief h3{color:var(--fg);text-transform:none;letter-spacing:0;margin:.8rem 0 .3rem}
+#brief h1{font-size:1.5rem}#brief h2{font-size:1.25rem}#brief h3{font-size:1.1rem}
+#brief p,#brief ul,#brief ol{margin:.4rem 0}
+a{color:var(--acc)}
+#doneBar{background:var(--ok);color:#000;font-weight:700;padding:.7rem 1rem;border-radius:8px;margin:.8rem 0;font-size:1.1rem}
+#doneBar.late{background:var(--bad)}
+table{border-collapse:collapse;margin:.4rem 0}
+td,th{padding:.25rem 1rem .25rem 0;text-align:left}
+th{color:var(--mut);font-weight:400}
+/* aside */
+#ontime{font-size:1.15rem;font-weight:700}
+#ontimeSim{color:var(--amb);font-size:.95rem}
+.run{border-top:1px solid var(--line);padding:.5rem 0;font-size:.95rem}
+.run .tk{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.run .mt{display:flex;gap:.6rem;align-items:center;color:var(--mut);flex-wrap:wrap}
+.run button{padding:.15rem .6rem;margin-left:auto}
+.ok{color:var(--ok)}.no{color:var(--bad)}.tag{color:var(--amb)}
+</style>
+</head>
+<body>
+<div id="page">
+<main>
+  <h1>T-Minus <span class="lab">| the agent that is never late</span></h1>
+  <div id="simBanner" class="banner" hidden>SIMULATED TOOLS: not real research</div>
+  <div id="autoBanner" class="banner" hidden></div>
+
+  <!-- State 1: input + quote -->
+  <section id="vInput">
+    <input id="task" type="text" placeholder="What do you need, e.g. Brief me on Mistral AI" autocomplete="off">
+    <div class="row">
+      <span class="lab">Minutes</span><input id="minutes" type="number" min="0.1" step="any" value="2">
+      <button id="quoteBtn" class="pri">Get quote</button>
+      <span id="qStatus" class="lab"></span>
+    </div>
+    <div id="err" class="err" hidden></div>
+    <div id="quoteOut"></div>
+  </section>
+
+  <!-- State 2 + 3: running / done -->
+  <section id="vRun" hidden>
+    <div id="runTop"><span id="replayBadge" hidden>REPLAY of recorded run</span><span id="runTask"></span></div>
+    <div id="countdown" class="mono">--:--</div>
+    <div id="stageBar"></div>
+    <div id="runInfo"></div>
+    <div id="doneBar" hidden></div>
+    <div id="cols">
+      <div class="panel">
+        <h2>Agents</h2>
+        <div id="counts"></div>
+        <div id="grid"></div>
+        <div id="log"></div>
+      </div>
+      <div class="panel">
+        <h2>Brief <span id="briefLabel"></span></h2>
+        <div id="brief"><span class="note">Waiting for first findings...</span></div>
+        <div id="est" hidden>
+          <h2>Estimate vs actual</h2>
+          <table><thead><tr><th>Stage</th><th>Estimate</th><th>Actual</th></tr></thead><tbody id="estBody"></tbody></table>
+        </div>
+      </div>
+    </div>
+    <div class="row"><button id="newBtn" class="pri" hidden>New task</button></div>
+  </section>
+</main>
+
+<aside>
+  <h2 style="margin-top:0">On time</h2>
+  <div id="ontime">...</div>
+  <div id="ontimeSim" hidden></div>
+
+  <h2>Simulate calendar event</h2>
+  <button id="simToggle">Simulate calendar event</button>
+  <div id="simForm" hidden>
+    <div class="row"><input id="simTask" type="text" placeholder="Meeting topic" style="width:100%"></div>
+    <div class="row"><span class="lab">begins in</span><input id="simMin" type="number" min="0.1" step="any" value="2"><span class="lab">min</span>
+      <button id="simGo" class="pri">Start</button></div>
+    <div id="simErr" class="err" hidden></div>
+  </div>
+
+  <h2>Past runs</h2>
+  <div id="past"><span class="note">none yet</span></div>
+</aside>
+</div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const LEVELS = ["quick", "standard", "deep"];
+const LV = {quick: "1 round", standard: "2 rounds, verified", deep: "3 rounds, verified, reviewed"};
+const STAGES = ["round1", "round2", "round3", "verify", "synth", "review", "deliver"];
+const RANK = {draft: 0, synth: 1, revised: 2, final: 3};
+const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+// seconds -> m:ss. Quotes round up (never under-promise); delivered time rounds down.
+function fmt(s, floor) {
+  s = Math.max(0, floor ? Math.floor(s) : Math.ceil(s));
+  return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+}
+async function api(path, body) {
+  const r = await fetch(path, body ? {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)} : undefined);
+  if (!r.ok) {
+    let m = r.status + " " + r.statusText;
+    try { const j = await r.json(); if (j.detail) m = typeof j.detail === "string" ? j.detail : JSON.stringify(j.detail); } catch (e) {}
+    throw new Error(m);
+  }
+  return r.json();
+}
+
+/* ---------- markdown subset ---------- */
+function inline(raw) {
+  const keep = [];
+  const fmtI = t => t.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/(^|[^\w])_(.+?)_(?=[^\w]|$)/g, "$1<i>$2</i>");
+  let s = esc(raw).replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (m, text, url) => {
+    keep.push('<a href="' + url + '" target="_blank" rel="noopener noreferrer">' + fmtI(text) + "</a>");
+    return "\u0000" + (keep.length - 1) + "\u0000";
+  });
+  return fmtI(s).replace(/\u0000(\d+)\u0000/g, (m, i) => keep[i]);
+}
+function md(src) {
+  const out = [];
+  let list = null, para = [];
+  const flushP = () => { if (para.length) { out.push("<p>" + inline(para.join(" ")) + "</p>"); para = []; } };
+  const flushL = () => { if (list) { out.push("</" + list + ">"); list = null; } };
+  for (const line of String(src).split("\n")) {
+    let m;
+    if (!line.trim()) { flushP(); flushL(); }
+    else if ((m = line.match(/^(#{1,3})\s+(.*)$/))) { flushP(); flushL(); out.push("<h" + m[1].length + ">" + inline(m[2]) + "</h" + m[1].length + ">"); }
+    else if ((m = line.match(/^\s*[-*]\s+(.*)$/))) { flushP(); if (list !== "ul") { flushL(); out.push("<ul>"); list = "ul"; } out.push("<li>" + inline(m[1]) + "</li>"); }
+    else if ((m = line.match(/^\s*\d+[.)]\s+(.*)$/))) { flushP(); if (list !== "ol") { flushL(); out.push("<ol>"); list = "ol"; } out.push("<li>" + inline(m[1]) + "</li>"); }
+    else { flushL(); para.push(line.trim()); }
+  }
+  flushP(); flushL();
+  return out.join("\n");
+}
+
+/* ---------- state ---------- */
+let simServer = false, simRun = false;
+let es = null;      // current run EventSource
+let curRun = null;  // run id being watched
+let S = null;       // run view state
+let quote = null;
+
+function showSim() { $("simBanner").hidden = !(simServer || simRun || (quote && quote.sim)); }
+
+/* ---------- state 1: quote ---------- */
+$("quoteBtn").onclick = async () => {
+  const task = $("task").value.trim(), minutes = parseFloat($("minutes").value);
+  $("err").hidden = true; $("quoteOut").innerHTML = "";
+  if (!task || !(minutes > 0)) { return showErr("Enter a task and a number of minutes."); }
+  $("quoteBtn").disabled = true; $("qStatus").textContent = "Quoting...";
+  try {
+    quote = await api("/api/quote", {task, minutes});
+    showSim();
+    renderQuote(quote);
+  } catch (e) { showErr("Quote failed: " + e.message); }
+  $("quoteBtn").disabled = false; $("qStatus").textContent = "";
+};
+$("task").addEventListener("keydown", e => { if (e.key === "Enter") $("quoteBtn").click(); });
+function showErr(m) { $("err").textContent = m; $("err").hidden = false; }
+
+function renderQuote(q) {
+  const idx = LEVELS.indexOf(q.min_level), per = q.per_level_s, D = q.deadline_s;
+  const recLv = LEVELS[Math.min(idx + 1, 2)];
+  const small = '<div class="note">' + (q.questions || []).length + " research questions, planned in " + q.plan_s + " s. " +
+    LEVELS.map(l => l + " " + fmt(per[l])).join(" | ") +
+    (q.unmeasured && q.unmeasured.length ? "<br>Estimate uses default timings for: " + esc(q.unmeasured.join(", ")) : "") + "</div>";
+  let h = '<div class="card">';
+  if (q.decision === null) {
+    h += '<div class="big bad mono">NOT FEASIBLE IN ' + fmt(D) + "</div><div>" + esc(q.reason || "") + "</div>" +
+      '<div class="qrow" style="margin-top:1rem"><b>Minimum</b><span class="t mono">' + fmt(q.minimum_s) + "</span><span>" + LV[q.min_level] + "</span></div>" +
+      '<div class="qrow"><b>Recommended</b><span class="t mono">' + fmt(q.recommended_s) + "</span><span>" + LV[recLv] + "</span></div>" +
+      '<div class="row"><button class="pri" data-d="' + q.minimum_s + '">Run at ' + fmt(q.minimum_s) + '</button>' +
+      '<button class="pri" data-d="' + q.recommended_s + '">Run at ' + fmt(q.recommended_s) + '</button>' +
+      '<button class="warn" data-d="' + D + '" data-be="1">Best effort in ' + fmt(D) + ", unverified</button></div>" +
+      '<div class="note">The clock is not running yet.</div>';
+  } else {
+    h += '<div class="big good mono">Feasible: ' + q.decision + "</div><div>" + LV[q.decision] + "</div>";
+    const next = LEVELS[LEVELS.indexOf(q.decision) + 1];
+    if (D < per.deep && next) h += '<div style="margin-top:.6rem">+' + fmt(per[next] - D) + " more would buy: <b>" + LV[next] + "</b> (" + next + ")</div>";
+    h += '<div class="row"><button class="pri" data-d="' + D + '">Start</button></div>';
+  }
+  h += small + "</div>";
+  $("quoteOut").innerHTML = h;
+  $("quoteOut").querySelectorAll("button[data-d]").forEach(b => b.onclick = () => startRun(q, parseFloat(b.dataset.d), !!b.dataset.be));
+}
+
+async function startRun(q, deadline_s, best_effort) {
+  $("quoteOut").querySelectorAll("button").forEach(b => b.disabled = true);
+  try {
+    const r = await api("/api/runs", {quote_id: q.quote_id, deadline_s, best_effort});
+    watch(r.run_id, "/api/runs/" + r.run_id + "/events");
+  } catch (e) { showErr("Could not start run: " + e.message); $("quoteOut").querySelectorAll("button").forEach(b => b.disabled = false); }
+}
+
+/* ---------- running view ---------- */
+function resetRun(task) {
+  S = {deadline: 0, t0: null, done: false, tMinus: null, active: null, started: {}, finished: {}, agents: {}, els: {}, rows: {},
+       briefRank: -1, briefVer: 0, cap: null, est: [], verifyRow: null, phone: null};
+  $("vInput").hidden = true; $("vRun").hidden = false;
+  $("runTask").textContent = task || "";
+  $("countdown").textContent = "--:--"; $("countdown").className = "mono";
+  $("replayBadge").hidden = true;
+  $("stageBar").innerHTML = STAGES.map(s => '<div class="stg" id="stg-' + s + '">' + s + "</div>").join("");
+  $("runInfo").textContent = ""; $("doneBar").hidden = true; $("doneBar").className = "";
+  $("counts").textContent = ""; $("grid").innerHTML = ""; $("log").innerHTML = "";
+  $("briefLabel").textContent = ""; $("brief").innerHTML = '<span class="note">Waiting for first findings...</span>';
+  $("est").hidden = true; $("estBody").innerHTML = ""; $("newBtn").hidden = true;
+}
+function closeES() { if (es) { es.close(); es = null; } }
+function watch(runId, url) {
+  if (runId === curRun && es) return; // already watching (live event + POST response race)
+  closeES();
+  curRun = runId;
+  resetRun("");
+  const mine = es = new EventSource(url);
+  mine.onmessage = m => { if (es !== mine) return; let e; try { e = JSON.parse(m.data); } catch (x) { return; } onEvent(e); };
+  mine.onerror = () => { mine.close(); if (es === mine) es = null; }; // no auto-reconnect: it would replay the stream
+}
+function log(txt, cls) {
+  const d = document.createElement("div"); if (cls) d.className = cls; d.textContent = txt;
+  $("log").appendChild(d); $("log").scrollTop = $("log").scrollHeight;
+}
+function setStage(s, cls) { const el = $("stg-" + s); if (el) el.className = "stg " + cls; }
+function counts() {
+  const c = {queued: 0, running: 0, done: 0, failed: 0, cancelled: 0};
+  for (const id in S.agents) c[S.agents[id]]++;
+  const n = Object.keys(S.agents).length;
+  $("counts").textContent = n + " agents: " + c.running + " running, " + c.done + " done, " + c.queued + " queued" +
+    (c.failed ? ", " + c.failed + " failed" : "") + (c.cancelled ? ", " + c.cancelled + " cancelled" : "");
+}
+function row(key, label) {
+  if (!S.rows[key]) {
+    const r = document.createElement("div"); r.className = "grow";
+    r.innerHTML = '<span class="gl">' + esc(label) + "</span>";
+    $("grid").appendChild(r); S.rows[key] = r;
+  }
+  return S.rows[key];
+}
+function dot(parent, cls, title) {
+  const d = document.createElement("span"); d.className = "dot " + cls; d.title = title || ""; parent.appendChild(d); return d;
+}
+function setBrief(rank, label, text, ver) {
+  if (rank < S.briefRank || (rank === S.briefRank && !(ver > S.briefVer))) return;
+  S.briefRank = rank; S.briefVer = ver || 0;
+  $("briefLabel").textContent = "(" + label + ")";
+  $("brief").innerHTML = md(text);
+}
+
+function onEvent(e) {
+  if (typeof e.t === "number" && !S.done) S.t0 = Date.now() - e.t * 1000; // t0 = arrival of run_started, re-synced by every event (also right after a refresh)
+  switch (e.type) {
+    case "meta":
+      S.deadline = e.deadline_s; simRun = !!e.sim; showSim();
+      $("runTask").textContent = e.task + (e.best_effort ? "  [best effort, unverified]" : "");
+      if (e.replay) $("replayBadge").hidden = false;
+      $("countdown").textContent = pad(fmt(e.deadline_s));
+      break;
+    case "run_started":
+      S.deadline = e.deadline_s; S.cap = e.cap;
+      $("runInfo").textContent = (e.questions || []).length + " research questions, " + e.cap + " parallel cap";
+      break;
+    case "stage_started":
+      S.active = e.stage; S.started[e.stage] = true; setStage(e.stage, "active");
+      $("runInfo").textContent = S.cap + " parallel cap | " + e.stage + " budget " + fmt(e.budget_s);
+      break;
+    case "stage_done": {
+      const name = e.stage === "round" ? (S.active || "round") : e.stage; // engine reports every round as "round"
+      S.finished[name] = true; setStage(name, "done");
+      S.est.push([name, e.est_s, e.seconds]);
+      break;
+    }
+    case "agent_status": {
+      S.agents[e.id] = e.status;
+      let d = S.els[e.id];
+      if (!d) { d = S.els[e.id] = dot(row("r" + e.round, "round " + e.round), e.status, e.q); }
+      d.className = "dot " + e.status; d.title = e.q + (e.n_facts != null ? " (" + e.n_facts + " facts, " + e.seconds + " s)" : "") + (e.error ? " [" + e.error + "]" : "");
+      counts();
+      break;
+    }
+    case "lead":
+      log("lead: " + (e.questions || []).length + " follow-up questions: " + (e.questions || []).join("; "));
+      break;
+    case "gate_hit":
+      log(e.stage + " gate: " + e.dropped + (e.stage === "verify" ? " check" : " agent") + (e.dropped === 1 ? "" : "s") + " cut", "gate");
+      break;
+    case "verify_result":
+      dot(row("verify", "verify"), e.verified ? "done" : "unv", e.fact + (e.verified ? " (verified)" : " (not verified)"));
+      break;
+    case "draft_ready": setBrief(RANK.draft, "insurance draft v" + e.version, e.md, e.version); break;
+    case "brief_ready": setBrief(RANK[e.kind] || 1, e.kind === "revised" ? "reviewed" : "synthesized", e.md); break;
+    case "delivered": finish(e); break;
+    case "phone":
+      S.phone = !!e.ok; if (S.done) renderDoneBar();
+      break;
+    case "error": log("error: " + e.error, "gate"); break;
+    case "end": closeES(); refreshSide(); break;
+  }
+}
+function pad(s) { return s.replace(/^(\d):/, "0$1:"); }
+
+function finish(e) {
+  S.done = true; S.tMinus = e.t_minus; S.delivered = e;
+  for (const s of STAGES) {
+    if (s === "deliver") setStage(s, "done");
+    else if (!S.started[s]) setStage(s, "skipped");
+    else if (!S.finished[s]) setStage(s, "done");
+  }
+  setBrief(RANK.final, "final: " + e.kind, e.md);
+  $("runInfo").textContent = "";
+  renderDoneBar();
+  $("estBody").innerHTML = S.est.map(r => "<tr><td>" + esc(r[0]) + '</td><td class="mono">' + fmt(r[1]) + '</td><td class="mono">' + fmt(r[2]) + "</td></tr>").join("");
+  $("est").hidden = !S.est.length;
+  $("newBtn").hidden = false;
+  tick();
+}
+function renderDoneBar() {
+  const e = S.delivered, st = e.stats || {};
+  const late = e.t_minus < 0;
+  const parts = [late ? "LATE by " + fmt(-e.t_minus) : "Delivered at T-" + fmt(e.t_minus, true),
+    st.level + " level", st.agents + " agents (" + st.dropped + " dropped)",
+    st.verified_facts + "/" + st.facts + " facts verified", "brief: " + e.kind];
+  if (S.phone) parts.push("sent to phone");
+  $("doneBar").textContent = parts.join(" | ");
+  $("doneBar").className = late ? "late" : ""; $("doneBar").hidden = false;
+}
+$("newBtn").onclick = () => {
+  closeES(); curRun = null; $("autoBanner").hidden = true;
+  $("vRun").hidden = true; $("vInput").hidden = false; $("quoteOut").innerHTML = ""; quote = null; showSim();
+};
+
+/* countdown ticker */
+function tick() {
+  if (!S || $("vRun").hidden || !S.deadline) return;
+  const rem = S.done ? S.tMinus : S.t0 === null ? S.deadline : S.deadline - (Date.now() - S.t0) / 1000;
+  const el = $("countdown"), f = rem / S.deadline;
+  el.textContent = (rem < 0 ? "-" : "") + pad(fmt(Math.abs(rem), S.done));
+  el.className = "mono " + (f < 0.1 ? "red" : f < 0.25 ? "amb" : "");
+}
+setInterval(tick, 100);
+
+/* ---------- aside ---------- */
+async function refreshSide() {
+  try {
+    const s = await api("/api/stats");
+    $("ontime").textContent = s.runs ? s.on_time + " of " + s.runs + " delivered on time" : "No real runs yet";
+    $("ontimeSim").hidden = !s.sim_runs;
+    $("ontimeSim").textContent = "Simulated runs: " + s.sim_on_time + " of " + s.sim_runs + " on time (not real research)";
+  } catch (e) { $("ontime").textContent = "stats unavailable"; }
+  try {
+    const runs = await api("/api/runs");
+    const box = $("past"); box.innerHTML = "";
+    if (!runs.length) box.innerHTML = '<span class="note">none yet</span>';
+    for (const r of runs.slice(0, 15)) {
+      const d = document.createElement("div"); d.className = "run";
+      d.innerHTML = '<div class="tk" title="' + esc(r.task || "") + '">' + esc(r.task || "(untitled)") + '</div><div class="mt"><span class="mono">' +
+        (r.deadline_s != null ? fmt(r.deadline_s) : "?") + "</span>" +
+        (r.delivered_t == null ? '<span class="no">no delivery</span>' : r.on_time ? '<span class="ok">&#10003; on time</span>' : '<span class="no">&#10007; late</span>') +
+        "<span>" + esc(r.kind || "") + "</span>" + (r.sim ? '<span class="tag">sim</span>' : "") + (r.auto ? "<span>auto</span>" : "") + '<button>Replay</button></div>';
+      d.querySelector("button").onclick = () => { curRun = null; watch(r.id, "/api/runs/" + r.id + "/replay?speed=1"); };
+      box.appendChild(d);
+    }
+  } catch (e) { /* keep old list */ }
+}
+
+$("simToggle").onclick = () => { $("simForm").hidden = !$("simForm").hidden; };
+$("simGo").onclick = async () => {
+  const task = $("simTask").value.trim(), minutes = parseFloat($("simMin").value);
+  $("simErr").hidden = true;
+  if (!task || !(minutes > 0)) { $("simErr").textContent = "Enter a topic and minutes."; $("simErr").hidden = false; return; }
+  $("simGo").disabled = true;
+  try {
+    const r = await api("/api/simulate_calendar", {task, minutes});
+    startedOnItsOwn(r.run_id, task, minutes * 60);
+    $("simForm").hidden = true;
+  } catch (e) { $("simErr").textContent = "Failed: " + e.message; $("simErr").hidden = false; }
+  $("simGo").disabled = false;
+};
+function startedOnItsOwn(runId, task, deadline_s) {
+  if (runId === curRun && es) return;
+  $("autoBanner").textContent = "Started on its own: meeting '" + task + "' begins in " + fmt(deadline_s);
+  $("autoBanner").hidden = false;
+  watch(runId, "/api/runs/" + runId + "/events");
+}
+
+/* ---------- boot ---------- */
+(function boot() {
+  refreshSide();
+  api("/api/calibration").then(c => { simServer = !!c.sim; showSim(); }).catch(() => {});
+  try {
+    const live = new EventSource("/api/live"); // default auto-reconnect is fine here: only new runs are sent
+    live.onmessage = m => {
+      let e; try { e = JSON.parse(m.data); } catch (x) { return; }
+      if (e.type === "run_created" && e.auto) startedOnItsOwn(e.run_id, e.task, e.deadline_s);
+      else if (e.type === "run_created") refreshSide();
+    };
+  } catch (e) {}
+})();
+</script>
+</body>
+</html>
