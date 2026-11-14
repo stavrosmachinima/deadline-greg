@@ -1,0 +1,57 @@
+import asyncio
+import time
+
+import pytest
+
+from app import tools
+
+
+def fake(delay, out=None, err=None):
+    async def call(role, system, prompt, schema, max_tokens):
+        await asyncio.sleep(delay)
+        if err:
+            raise err
+        return out
+    return call
+
+
+@pytest.fixture
+def providers(monkeypatch):
+    monkeypatch.setattr(tools, "PROVIDERS", ["anthropic", "gemini"])
+    monkeypatch.setattr(tools, "PRIMARY", "anthropic")
+    def set_(a, g):
+        monkeypatch.setattr(tools, "CALL", {"anthropic": a, "gemini": g})
+    return set_
+
+
+def test_failover_on_error_without_waiting(providers):
+    providers(fake(0, err=tools.LLMError("429")), fake(0.05, out="from gemini"))
+    t = time.monotonic()
+    assert asyncio.run(tools.llm("extract", "", "", 2)) == "from gemini"
+    assert time.monotonic() - t < 0.5
+
+
+def test_bad_json_counts_as_failure(providers):
+    providers(fake(0, out="not json"), fake(0, out='{"questions": ["q"]}'))
+    schema = {"required": ["questions"]}
+    assert asyncio.run(tools.llm("extract", "", "", 2, schema)) == {"questions": ["q"]}
+
+
+def test_race_takes_first_valid(providers):
+    providers(fake(0.5, out="slow claude"), fake(0.05, out="fast gemini"))
+    t = time.monotonic()
+    assert asyncio.run(tools.llm("synth", "", "", 2)) == "fast gemini"
+    assert time.monotonic() - t < 0.3
+
+
+def test_race_skips_fast_failure(providers):
+    providers(fake(0.2, out="claude"), fake(0.01, err=tools.LLMError("500")))
+    assert asyncio.run(tools.llm("plan", "", "", 2)) == "claude"
+
+
+def test_timeout_is_hard(providers):
+    providers(fake(5, out="late"), fake(5, out="late"))
+    t = time.monotonic()
+    with pytest.raises(TimeoutError):
+        asyncio.run(tools.llm("synth", "", "", 0.2))
+    assert time.monotonic() - t < 0.5

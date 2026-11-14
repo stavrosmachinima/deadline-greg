@@ -112,12 +112,13 @@ async def run(task, questions, deadline_s, tools, cal, cap, emit):
 
     while (stage := next_stage(rem(), st, n_q, cal, cap, deadline_s)) != "deliver":
         ev("stage_decision", stage=stage, remaining=round(rem(), 2))
-        ts = loop.time()
+        ts, label = loop.time(), stage
         if stage == "round":
+            label = f"round{st['rounds'] + 1}"
             name = "round1" if st["rounds"] == 0 else "round"
             est = stage_cost(name, n_q, cal, cap)
             until = cut_at(name, est)
-            ev("stage_started", stage=f"round{st['rounds'] + 1}", budget_s=round(until - loop.time(), 2))
+            ev("stage_started", stage=label, budget_s=round(until - loop.time(), 2))
             qs = questions
             if st["rounds"]:
                 qs = await _bounded(tools.lead(task, facts), min(until, loop.time() + STRAGGLER * cal["lead"] * SAFETY) - loop.time())
@@ -174,7 +175,7 @@ async def run(task, questions, deadline_s, tools, cal, cap, emit):
                 if md:
                     briefs["revised"] = md
                     ev("brief_ready", kind="revised", md=md)
-        ev("stage_done", stage=stage, seconds=round(loop.time() - ts, 2), est_s=round(est, 2))
+        ev("stage_done", stage=label, seconds=round(loop.time() - ts, 2), est_s=round(est, 2))
 
     for t in bg:
         t.cancel()
