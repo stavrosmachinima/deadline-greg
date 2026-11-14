@@ -19,3 +19,6 @@ build/
 .idea/
 .vscode/
 .DS_Store
+runs/*
+!runs/golden/
+data/calibration.json
