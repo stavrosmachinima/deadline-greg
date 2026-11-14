@@ -20,7 +20,7 @@ import itertools
 from . import timing
 from .timing import SAFETY, VERIFY_CLAIMS, next_stage, stage_cost, tail_s
 
-STRAGGLER = 1.5  # cut a stage at 1.5x its budgeted cost: stragglers past that are almost always hung
+STRAGGLER = 1.0  # cut a stage at its budgeted cost (p90 x 1.2): later than that eats time the quote gave the next stage
 
 
 async def _bounded(coro, timeout):

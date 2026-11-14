@@ -41,8 +41,10 @@ def test_quote_includes_reserve_consistent_with_deadline():
     q = quote(6, "quick", CAL, 32)
     base = (20.0 + 15.0 + 2.0) * SAFETY
     expected = max(base + 5, base / 0.97)
-    assert math.isclose(q["per_level_s"]["quick"], expected)
-    # a deadline equal to the quoted number leaves exactly the reserve
+    # rounded up to the next 5 s step, strictly above: running "at minimum" always has some slack
+    assert expected < q["per_level_s"]["quick"] <= expected + 5
+    assert q["per_level_s"]["quick"] % 5 == 0
+    # a deadline equal to the quoted number leaves at least the reserve
     D = q["per_level_s"]["quick"]
     assert base + reserve(D) <= D + 1e-9
 

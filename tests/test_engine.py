@@ -118,3 +118,11 @@ def test_short_deadline_skips_optional_rounds():
     assert delivered(ev)[0]["t"] < 0.8
     assert out["rounds"] == 1
     assert any(e["type"] == "stage_decision" for e in ev)
+
+
+def test_straggler_cut_at_budget_keeps_quoted_level():
+    # one hung agent must not eat the time the quote allotted to round 2
+    out, ev, dt = go(Fake(), questions=("a", "b", "hang"), deadline=3.0)
+    r1 = next(e for e in ev if e["type"] == "stage_done")
+    assert r1["seconds"] <= r1["est_s"] + 0.05
+    assert out["rounds"] >= 2

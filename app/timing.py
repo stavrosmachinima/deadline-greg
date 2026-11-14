@@ -38,8 +38,9 @@ def stage_cost(stage: str, n_q: int, cal: dict, cap: int) -> float:
 
 
 def _with_reserve(base: float) -> float:
-    # smallest D with base + reserve(D) <= D
-    return max(base + MIN_RESERVE, base / 0.97)
+    # smallest D with base + reserve(D) <= D, rounded up to the next 5 s step (strictly above: slack for overhead)
+    d = max(base + MIN_RESERVE, base / 0.97)
+    return math.floor(d / 5) * 5 + 5.0
 
 
 def quote(n_q: int, min_level: str, cal: dict, cap: int) -> dict:
