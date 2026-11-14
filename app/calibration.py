@@ -30,8 +30,13 @@ def record(op: str, seconds: float) -> None:
 
 
 def pct(op: str, p: float) -> float | None:
+    """Conformal rank ceil(p(n+1)): a new sample lands at or below it with probability >= p,
+    any distribution, if samples are exchangeable. Nearest rank ceil(pn) gave only 82% at n=10 for p=0.9."""
     xs = sorted(_samples.get(op) or [])
-    return xs[max(0, math.ceil(p * len(xs)) - 1)] if xs else None  # nearest rank
+    if not xs:
+        return None
+    # ponytail: below the rank (n < 9 for p90) the max covers only n/(n+1); the 1.2 SAFETY factor absorbs it
+    return xs[min(math.ceil(p * (len(xs) + 1)), len(xs)) - 1]
 
 
 def table() -> dict:

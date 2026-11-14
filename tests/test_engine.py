@@ -82,6 +82,8 @@ def test_happy_path_reaches_revised_brief_on_time():
     assert len(delivered(ev)) == 1
     assert out["kind"] == "revised"
     assert out["rounds"] == 3 and out["verified"] and out["reviewed"]
+    # every stage finished inside its estimate with nothing cut: the quote held
+    assert [e["held"] for e in ev if e["type"] == "stage_done"] == [True] * 6
 
 
 def test_hung_and_failing_subagents_still_deliver_on_time():
@@ -125,4 +127,12 @@ def test_straggler_cut_at_budget_keeps_quoted_level():
     out, ev, dt = go(Fake(), questions=("a", "b", "hang"), deadline=3.0)
     r1 = next(e for e in ev if e["type"] == "stage_done")
     assert r1["seconds"] <= r1["est_s"] + 0.05
+    assert r1["held"] is False  # cut at its estimate: the estimate did not hold
     assert out["rounds"] >= 2
+
+
+def test_stage_started_behind_schedule_does_not_count_against_estimate():
+    # 0.3 s is below the minimum (best effort): synth gets less than its estimate, so a timeout is untested
+    out, ev, dt = go(Fake(hang={"synth"}), deadline=0.3)
+    synth = next(e for e in ev if e["type"] == "stage_done" and e["stage"] == "synth")
+    assert synth["held"] is None

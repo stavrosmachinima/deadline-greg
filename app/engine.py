@@ -10,7 +10,7 @@ Events (emit(type, t=<elapsed s>, **data)), also the UI/SSE contract:
   verify_result  fact, verified, url?
   draft_ready    version, md
   brief_ready    kind (synth|revised), md
-  stage_done     stage, seconds, est_s
+  stage_done     stage, seconds, est_s, held (true: done inside est_s, nothing cut | false | null: started with < est_s)
   delivered      kind (revised|synth|draft|cards), md, t_minus, stats
   phone          ok
 """
@@ -20,6 +20,7 @@ import itertools
 from . import timing
 from .timing import SAFETY, VERIFY_CLAIMS, next_stage, stage_cost, tail_s
 
+SLACK = 0.05  # s of event-loop overhead between stages: a stage given est - SLACK still got its estimate
 STRAGGLER = 1.0  # cut a stage at its budgeted cost (p90 x 1.2): later than that eats time the quote gave the next stage
 
 
@@ -103,6 +104,7 @@ async def run(task, questions, deadline_s, tools, cal, cap, emit):
             counts["dropped"] += len(pending) if stage.startswith("round") else 0
             ev("gate_hit", stage=stage, dropped=len(pending))
         await asyncio.gather(*pending, return_exceptions=True)
+        return bool(pending)
 
     async def make_draft(version, snapshot):
         md = await _bounded(tools.draft(task, snapshot), 1e9)  # bounded by cancellation at deliver
@@ -128,7 +130,7 @@ async def run(task, questions, deadline_s, tools, cal, cap, emit):
                 qs = qs[:n_q]
                 ev("lead", questions=qs)
             counts["agents"] += len(qs)
-            await wait_all([agent(next(ids), st["rounds"] + 1, q) for q in qs], until, f"round{st['rounds'] + 1}")
+            cut = await wait_all([agent(next(ids), st["rounds"] + 1, q) for q in qs], until, f"round{st['rounds'] + 1}")
             st["rounds"] += 1
             t = asyncio.create_task(make_draft(st["rounds"], list(facts)))
             bg.add(t)
@@ -151,7 +153,7 @@ async def run(task, questions, deadline_s, tools, cal, cap, emit):
                     f["verified"], f["url2"] = True, r.get("url")
                 ev("verify_result", fact=f["fact"], verified=bool(f.get("verified")), url=f.get("url2"))
 
-            await wait_all([check(f) for f in claims], until, "verify")
+            cut = await wait_all([check(f) for f in claims], until, "verify")
             st["verified"] = True
         elif stage == "synth":
             est = stage_cost("synth", n_q, cal, cap)
@@ -162,6 +164,7 @@ async def run(task, questions, deadline_s, tools, cal, cap, emit):
                 briefs["synth"] = md
                 ev("brief_ready", kind="synth", md=md)
             st["synthesized"] = True
+            cut = "synth" not in briefs  # timed out or both providers failed
         elif stage == "review":
             est = stage_cost("review", n_q, cal, cap)
             until = end - tail_s(st, cal, deadline_s)
@@ -175,7 +178,12 @@ async def run(task, questions, deadline_s, tools, cal, cap, emit):
                 if md:
                     briefs["revised"] = md
                     ev("brief_ready", kind="revised", md=md)
-        ev("stage_done", stage=label, seconds=round(loop.time() - ts, 2), est_s=round(est, 2))
+            cut = "revised" not in briefs
+        secs = loop.time() - ts
+        ok = not cut and secs <= est
+        # a stage squeezed below its estimate (mandatory stage, run behind or best effort) did not test it
+        held = ok if ok or until - ts >= est - SLACK else None
+        ev("stage_done", stage=label, seconds=round(secs, 2), est_s=round(est, 2), held=held)
 
     for t in bg:
         t.cancel()

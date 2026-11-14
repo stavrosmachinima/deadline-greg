@@ -211,7 +211,7 @@ async def live():
 def summarize(events):
     meta = events[0] if events and events[0]["type"] == "meta" else {}
     d = next((e for e in events if e["type"] == "delivered"), None)
-    stages = [{"stage": e["stage"], "est_s": e["est_s"], "actual_s": e["seconds"]}
+    stages = [{"stage": e["stage"], "est_s": e["est_s"], "actual_s": e["seconds"], "held": e.get("held")}
               for e in events if e["type"] == "stage_done"]
     return {"task": meta.get("task"), "deadline_s": meta.get("deadline_s"), "auto": meta.get("auto"),
             "sim": meta.get("sim"), "started_at": meta.get("started_at"),
@@ -236,6 +236,8 @@ def stats():
     stages = [s for r in real for s in r["stages"]]
     return {"runs": len(real), "on_time": sum(r["on_time"] for r in real),
             "sim_runs": len(runs) - len(real), "sim_on_time": sum(r["on_time"] for r in runs if r["sim"]),
+            # quote hit rate: stages that finished inside their estimate, of those given their full estimate
+            "held": sum(s["held"] is True for s in stages), "held_of": sum(s["held"] is not None for s in stages),
             "stages": stages}
 
 

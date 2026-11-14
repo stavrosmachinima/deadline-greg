@@ -128,7 +128,7 @@ th{color:var(--mut);font-weight:400}
         <div id="brief"><span class="note">Waiting for first findings...</span></div>
         <div id="est" hidden>
           <h2>Estimate vs actual</h2>
-          <table><thead><tr><th>Stage</th><th>Estimate</th><th>Actual</th></tr></thead><tbody id="estBody"></tbody></table>
+          <table><thead><tr><th>Stage</th><th>Estimate</th><th>Actual</th><th>Held</th></tr></thead><tbody id="estBody"></tbody></table>
         </div>
       </div>
     </div>
@@ -140,6 +140,7 @@ th{color:var(--mut);font-weight:400}
   <h2 style="margin-top:0">On time</h2>
   <div id="ontime">...</div>
   <div id="ontimeSim" hidden></div>
+  <div id="quoteHeld" class="note" hidden></div>
 
   <h2>Simulate calendar event</h2>
   <button id="simToggle">Simulate calendar event</button>
@@ -338,7 +339,7 @@ function onEvent(e) {
     case "stage_done": {
       const name = e.stage === "round" ? (S.active || "round") : e.stage; // engine reports every round as "round"
       S.finished[name] = true; setStage(name, "done");
-      S.est.push([name, e.est_s, e.seconds]);
+      S.est.push([name, e.est_s, e.seconds, e.held]);
       break;
     }
     case "agent_status": {
@@ -380,7 +381,7 @@ function finish(e) {
   setBrief(RANK.final, "final: " + e.kind, e.md);
   $("runInfo").textContent = "";
   renderDoneBar();
-  $("estBody").innerHTML = S.est.map(r => "<tr><td>" + esc(r[0]) + '</td><td class="mono">' + fmt(r[1]) + '</td><td class="mono">' + fmt(r[2]) + "</td></tr>").join("");
+  $("estBody").innerHTML = S.est.map(r => "<tr><td>" + esc(r[0]) + '</td><td class="mono">' + fmt(r[1]) + '</td><td class="mono">' + fmt(r[2]) + "</td><td>" + (r[3] === true ? "yes" : r[3] === false ? "no" : "n/a") + "</td></tr>").join("");
   $("est").hidden = !S.est.length;
   $("newBtn").hidden = false;
   tick();
@@ -417,6 +418,8 @@ async function refreshSide() {
     $("ontime").textContent = s.runs ? s.on_time + " of " + s.runs + " delivered on time" : "No real runs yet";
     $("ontimeSim").hidden = !s.sim_runs;
     $("ontimeSim").textContent = "Simulated runs: " + s.sim_on_time + " of " + s.sim_runs + " on time (not real research)";
+    $("quoteHeld").hidden = !s.held_of;
+    $("quoteHeld").textContent = "Stage estimates held: " + s.held + " of " + s.held_of + " (" + Math.round(100 * s.held / s.held_of) + "%)";
   } catch (e) { $("ontime").textContent = "stats unavailable"; }
   try {
     const runs = await api("/api/runs");
