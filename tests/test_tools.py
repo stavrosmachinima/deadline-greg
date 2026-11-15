@@ -62,3 +62,28 @@ def test_slow_primary_does_not_eat_the_timeout(providers):
     providers(fake(5, out="hung claude"), fake(0.05, out="gemini"))
     for role in ("extract", "verify", "draft", "critique", "revise"):
         assert asyncio.run(tools.llm(role, "", "", 1)) == "gemini"
+
+
+def test_gemini_search_one_page_per_cited_source(monkeypatch):
+    resp = {"candidates": [{"groundingMetadata": {
+        "groundingChunks": [{"web": {"uri": "r0", "title": "a.com"}}, {"web": {"uri": "r1", "title": "b.com"}}, {}],
+        "groundingSupports": [{"segment": {"text": "s1"}, "groundingChunkIndices": [0, 1]},
+                              {"segment": {"text": "s2"}, "groundingChunkIndices": [0, 2, 9]}]}}]}
+
+    class R:
+        status_code = 200
+        def json(self):
+            return resp
+
+    async def post(*a, **k):
+        return R()
+
+    async def unredirect(uri):
+        return f"https://{uri}.example/"
+
+    monkeypatch.delenv("FIRECRAWL_API_KEY", raising=False)
+    monkeypatch.setattr(tools._http, "post", post)
+    monkeypatch.setattr(tools, "_unredirect", unredirect)
+    pages = asyncio.run(tools.search("q"))
+    assert pages == [{"url": "https://r0.example/", "title": "a.com", "markdown": "s1\ns2"},
+                     {"url": "https://r1.example/", "title": "b.com", "markdown": "s1"}]

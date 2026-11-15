@@ -76,9 +76,10 @@ async def _call_claude(role, system, prompt, schema, max_tokens):
 async def _call_gemini(role, system, prompt, schema, max_tokens):
     body = {"contents": [{"role": "user", "parts": [{"text": prompt}]}],
             "systemInstruction": {"parts": [{"text": system}]},
-            "generationConfig": {"maxOutputTokens": max_tokens}}
-    if schema:
-        body["generationConfig"]["responseMimeType"] = "application/json"
+            "generationConfig": {"maxOutputTokens": max_tokens,
+                                 "thinkingConfig": {"thinkingLevel": EFFORT.get(role, "low")}}}
+    if schema:  # without the schema Gemini returns valid JSON in its own shape ("missing ['facts']")
+        body["generationConfig"] |= {"responseMimeType": "application/json", "responseJsonSchema": schema}
     async with SEM["gemini"]:
         r = await _http.post(f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI[TIER[role]]}:generateContent",
                              headers={"x-goog-api-key": KEYS["gemini"]}, json=body)
@@ -144,7 +145,7 @@ async def search(query, limit=5, timeout=20.0, page_timeout=8.0):
     """Firecrawl search with page content in one request. Returns [{url, title, markdown}]."""
     key = os.getenv("FIRECRAWL_API_KEY")
     if not key:
-        raise RuntimeError("no FIRECRAWL_API_KEY in .env")
+        return await _search_gemini(query, limit, timeout)
     body = {"query": query[:500], "limit": limit, "timeout": int(timeout * 1000),
             "scrapeOptions": {"formats": [{"type": "markdown"}], "onlyMainContent": True,
                               "timeout": int(page_timeout * 1000)}}
@@ -158,8 +159,44 @@ async def search(query, limit=5, timeout=20.0, page_timeout=8.0):
             for w in web if w.get("url")]
 
 
+async def _search_gemini(query, limit, timeout):
+    """No-Firecrawl fallback: Gemini with Google Search grounding. One page per cited source; its markdown is
+    the answer text Gemini grounded in that source (not the page itself)."""
+    # ponytail: grounded snippets, not full pages; Firecrawl back when a key is in .env
+    body = {"contents": [{"role": "user", "parts": [{"text": "Search the web. Answer in under 150 words with concrete "
+                                                     f"facts, names, numbers and dates: {query[:500]}"}]}],
+            "tools": [{"google_search": {}}], "generationConfig": {"thinkingConfig": {"thinkingLevel": "low"}}}
+    async with SEM["gemini"]:
+        r = await _http.post(f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI['fast']}:generateContent",
+                             headers={"x-goog-api-key": KEYS["gemini"]}, json=body, timeout=timeout)
+    if r.status_code != 200:
+        raise RuntimeError(f"gemini search {r.status_code}: {r.text[:200]}")
+    gm = r.json()["candidates"][0].get("groundingMetadata") or {}
+    chunks = [c.get("web") or {} for c in gm.get("groundingChunks") or []]
+    text = {}
+    for s in gm.get("groundingSupports") or []:
+        for i in s.get("groundingChunkIndices") or []:
+            if i < len(chunks) and chunks[i].get("uri"):
+                text.setdefault(i, []).append(s["segment"].get("text", ""))
+    idx = list(text)[:limit]
+    urls = await asyncio.gather(*(_unredirect(chunks[i]["uri"]) for i in idx))
+    return [{"url": u, "title": chunks[i].get("title") or "", "markdown": "\n".join(text[i])} for i, u in zip(idx, urls)]
+
+
+async def _unredirect(uri):
+    """Grounding links are Google redirects; the real URL is in Location (needed for citations and verify's
+    other-host check)."""
+    try:
+        return (await _http.head(uri, timeout=3)).headers.get("location") or uri
+    except httpx.HTTPError:
+        return uri
+
+
 async def telegram(text, timeout=5.0):
     token, chat = os.getenv("TELEGRAM_BOT_TOKEN"), os.getenv("TELEGRAM_CHAT_ID")
+    if os.getenv("TMINUS_PHONE_MOCK") == "1":  # ponytail: demo-video mock; real bot when round 3 needs it
+        print("[phone mock] sent:", text.split("\n", 1)[0][:80])
+        return True
     if not (token and chat):
         return False
     r = await _http.post(f"https://api.telegram.org/bot{token}/sendMessage", timeout=timeout,

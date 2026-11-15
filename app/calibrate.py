@@ -76,7 +76,8 @@ async def ramp():
 
 
 async def seed(tasks):
-    from . import cli
+    from . import cli, engine
+    engine.STRAGGLER = 10.0  # seed uncut: a 1.2x-default cut would censor exactly the tail we're measuring
     for t in tasks:
         await cli.main(t, 8)
     print(json.dumps(calibration.summary(), indent=1))
