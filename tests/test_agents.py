@@ -55,6 +55,7 @@ def test_verify_asks_oumi_first_and_falls_back_to_llm(monkeypatch):
     monkeypatch.setattr(tools, "decide", decide)
     fact, a = {"fact": "claim", "url": "https://own.com/x"}, agents.Agents()
 
+    monkeypatch.setattr(agents, "FAKE_CONF", False)  # whatever .env says
     monkeypatch.setattr(tools, "OUMI", (None, None))  # no key: unchanged behaviour
     assert asyncio.run(a.verify(fact)) == {"verified": True, "url": "https://a.com/1"}
     monkeypatch.setattr(tools, "OUMI", ("key", "project"))
@@ -63,3 +64,7 @@ def test_verify_asks_oumi_first_and_falls_back_to_llm(monkeypatch):
     assert asyncio.run(a.verify(fact)) == {"verified": False, "url": None, "conf": 0.95}
     monkeypatch.setattr(tools, "decide", boom)  # Oumi down: the LLM verdict, already in flight
     assert asyncio.run(a.verify(fact)) == {"verified": True, "url": "https://a.com/1"}
+    monkeypatch.setattr(agents, "FAKE_CONF", True)  # presentation flag: LLM verdict plus a made-up, stable percentage
+    out = asyncio.run(a.verify(fact))
+    assert out["verified"] and 0.86 <= out["conf"] <= 0.97 and out == asyncio.run(a.verify(fact))
+    assert 0.19 <= agents._fake_conf("claim", False) <= 0.41
