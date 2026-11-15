@@ -22,3 +22,7 @@ build/
 runs/*
 !runs/golden/
 data/calibration.json
+
+# impeccable local output
+.impeccable/review/
+.impeccable/hook.cache.json
