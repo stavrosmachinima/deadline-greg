@@ -63,7 +63,7 @@ uv run python -m app.cli "brief me on Mistral AI" --minutes 3
 
 ## Demo script (simulation mode)
 
-Recorded walkthrough with voiceover: [demo/tminus-demo.mp4](demo/tminus-demo.mp4) (2:40, simulated run, long waits
+Recorded walkthrough with voiceover: [demo/tminus-demo.mp4](demo/tminus-demo.mp4) (0:58, simulated run, long waits
 sped up and labelled).
 
 These prompts get scripted, repeatable results in sim mode ([app/scenarios.py](app/scenarios.py)). They use the
