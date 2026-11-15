@@ -25,9 +25,9 @@ else:
     TOOLS = Agents()
 
 
-def cal_and_cap():
+def cal_and_cap(task=None):
     if SIM:
-        return sim.CAL, sim.CAP
+        return sim.cal_and_cap(task)
     try:
         cap = json.loads(CAPS.read_text())["subagent"]
     except (OSError, ValueError, KeyError):
@@ -118,7 +118,7 @@ async def make_quote(body: QuoteReq):
     if not (p and p.get("questions") and p.get("min_level") in timing.LEVELS):
         p = fallback_plan(body.task)
     p = level_call(p, o or TOOLS.fake_level(body.task, p))
-    cal, cap = cal_and_cap()
+    cal, cap = cal_and_cap(body.task)
     q = timing.quote(len(p["questions"]), p["min_level"], cal, cap)
     deadline_s = body.minutes * 60
     qid = uuid.uuid4().hex[:8]
@@ -131,7 +131,7 @@ async def make_quote(body: QuoteReq):
 
 def start_run(task, questions, deadline_s, auto=False, best_effort=False, level=None, parent=None):
     rid = time.strftime("%m%d-%H%M%S-") + uuid.uuid4().hex[:4]
-    cal, cap = cal_and_cap()
+    cal, cap = cal_and_cap(task)
     meta = {"task": task, "deadline_s": deadline_s, "auto": auto, "best_effort": best_effort, "level": level,
             "parent": parent,
             "sim": SIM, "started_at": time.time(), "cal": cal, "cap": cap}
@@ -174,7 +174,7 @@ async def followup(rid: str, body: FollowReq):
         raise HTTPException(409, "run still in progress")
     end = parent.meta["started_at"] + parent.meta["deadline_s"]
     p = await engine._bounded(TOOLS.plan(body.task), min(9.0, end - time.time())) or fallback_plan(body.task)
-    cal, cap = cal_and_cap()
+    cal, cap = cal_and_cap(body.task)
     q = timing.quote(len(p["questions"]), "quick", cal, cap)
     deadline_s = end - time.time()
     level = timing.decide(q, "quick", deadline_s)

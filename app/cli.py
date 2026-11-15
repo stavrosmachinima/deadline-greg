@@ -27,7 +27,7 @@ async def main(task, minutes, best_effort=False):
     p = await engine._bounded(TOOLS.plan(task), 9.0)
     if not (p and p.get("questions") and p.get("min_level") in timing.LEVELS):
         p = fallback_plan(task)
-    cal, cap = cal_and_cap()
+    cal, cap = cal_and_cap(task)
     q = timing.quote(len(p["questions"]), p["min_level"], cal, cap)
     deadline_s = minutes * 60 - (time.monotonic() - t0)
     level = timing.decide(q, p["min_level"], deadline_s)
