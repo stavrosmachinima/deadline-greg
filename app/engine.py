@@ -158,7 +158,10 @@ async def run(task, questions, deadline_s, tools, cal, cap, emit, level=None):
 
             async def check(f):
                 async with sem:
-                    r = await tools.verify(f)
+                    try:
+                        r = await tools.verify(f)
+                    except Exception:  # all providers failed: report unverified, don't leave the row pending
+                        r = None
                 if r and r.get("verified"):
                     f["verified"], f["url2"] = True, r.get("url")
                 ev("verify_result", fact=f["fact"], verified=bool(f.get("verified")), url=f.get("url2"),
