@@ -705,7 +705,8 @@ function onEvent(e) {
       log("Cut " + e.dropped + (e.stage === "verify" ? " check" : " agent") + (e.dropped === 1 ? "" : "s") + " at the " + e.stage + " gate to stay on time", "gate");
       break;
     case "verify_result":
-      dot(row("verify", "Verify"), e.verified ? "done" : "unv", e.fact + (e.verified ? " (verified)" : " (not verified)"));
+      dot(row("verify", "Verify"), e.verified ? "done" : "unv", e.fact + (e.verified ? " (verified" : " (not verified") +
+        (e.conf != null ? " · Oumi " + Math.round(e.conf * 100) + "%" : "") + ")");
       break;
     case "draft_ready": setBrief(RANK.draft, "Backup draft v" + e.version, e.md, e.version); break;
     case "brief_ready": setBrief(RANK[e.kind] || 1, e.kind === "revised" ? "Reviewed" : "Synthesized", e.md); break;

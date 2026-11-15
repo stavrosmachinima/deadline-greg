@@ -3,10 +3,13 @@ Every call has a hard timeout. No retries with sleeps: on error, fail over to th
 import asyncio
 import json
 import os
+import time
 from pathlib import Path
 
 import anthropic
 import httpx
+
+from . import calibration
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -28,7 +31,9 @@ CLAUDE = {"fast": "claude-haiku-5-5", "strong": "claude-sonnet-5-5"}
 GEMINI = {"fast": "gemini-3.8-flash", "strong": "gemini-4-carbon"}
 TIER = {"plan": "strong", "lead": "strong", "synth": "strong", "critique": "strong", "revise": "strong",
         "extract": "fast", "verify": "fast", "draft": "fast"}
-EFFORT = {"synth": "medium"}  # everything else "low": time is the product
+# every role "low": time is the product. Medium synth on gemini-4-carbon took 52-60s (1 in 3 hit the 60s timeout)
+# vs 16-18s at low with the same length and content (probe 2026-11-15, 39 facts, 3 parallel)
+EFFORT = {}
 # both providers at once, first valid wins. Failover alone only covers fast errors: a slow primary ate the whole
 # timeout. Tokens are not the constraint, time is.
 RACE = set(TIER)  # every role
@@ -36,6 +41,7 @@ RACE = set(TIER)  # every role
 KEYS = {"anthropic": os.getenv("ANTHROPIC_API_KEY"), "gemini": os.getenv("GEMINI_API_KEY")}
 PROVIDERS = [p for p in ("anthropic", "gemini") if KEYS[p]]
 PRIMARY = os.getenv("TMINUS_PRIMARY", PROVIDERS[0] if PROVIDERS else "anthropic")
+OUMI = (os.getenv("OUMI_API_KEY"), os.getenv("OUMI_PROJECT_ID"))  # both set = verify asks Iris first
 
 
 def _caps():
@@ -45,7 +51,7 @@ def _caps():
         return {}
 
 
-CAPS = {"anthropic": 16, "gemini": 16, "firecrawl": 8, **_caps()}  # firecrawl must be >= engine cap (main.py default 8)
+CAPS = {"anthropic": 16, "gemini": 16, "firecrawl": 8, "oumi": 16, **_caps()}  # firecrawl must be >= engine cap (main.py default 8)
 SEM = {k: asyncio.Semaphore(v) for k, v in CAPS.items() if isinstance(v, int)}
 
 _claude = anthropic.AsyncAnthropic(max_retries=0) if KEYS["anthropic"] else None
@@ -68,15 +74,17 @@ async def _call_claude(role, system, prompt, schema, max_tokens):
             r = await _claude.beta.messages.create(**kw, betas=["server-side-fallback-2026-07-01"], fallbacks="default")
         else:
             r = await _claude.messages.create(**kw)
-    if r.stop_reason == "refusal":
-        raise LLMError("refusal")
+    if r.stop_reason in ("refusal", "max_tokens"):
+        raise LLMError(r.stop_reason)
     return "".join(b.text for b in r.content if b.type == "text")
 
 
 async def _call_gemini(role, system, prompt, schema, max_tokens):
     body = {"contents": [{"role": "user", "parts": [{"text": prompt}]}],
             "systemInstruction": {"parts": [{"text": system}]},
-            "generationConfig": {"maxOutputTokens": max_tokens,
+            # thinking counts against maxOutputTokens: medium thought up to 2628 tokens on a 2500 cap -> empty answer
+            # ponytail: flat 8K headroom from 4 synth probes (2026-11-15); remeasure if a level above medium is used
+            "generationConfig": {"maxOutputTokens": max_tokens + (0 if EFFORT.get(role, "low") == "low" else 8000),
                                  "thinkingConfig": {"thinkingLevel": EFFORT.get(role, "low")}}}
     if schema:  # without the schema Gemini returns valid JSON in its own shape ("missing ['facts']")
         body["generationConfig"] |= {"responseMimeType": "application/json", "responseJsonSchema": schema}
@@ -85,8 +93,10 @@ async def _call_gemini(role, system, prompt, schema, max_tokens):
                              headers={"x-goog-api-key": KEYS["gemini"]}, json=body)
     if r.status_code != 200:
         raise LLMError(f"gemini {r.status_code}: {r.text[:200]}")
-    parts = r.json()["candidates"][0]["content"]["parts"]
-    return "".join(p.get("text", "") for p in parts if not p.get("thought"))
+    c = r.json()["candidates"][0]
+    if c.get("finishReason") == "MAX_TOKENS":  # cut-off text would ship as a finished brief; fail, fall back
+        raise LLMError("gemini max_tokens")
+    return "".join(p.get("text", "") for p in c["content"]["parts"] if not p.get("thought"))
 
 
 CALL = {"anthropic": _call_claude, "gemini": _call_gemini}
@@ -139,6 +149,19 @@ async def llm(role, system, prompt, timeout, schema=None, max_tokens=4000):
             except Exception as e:  # 429, 5xx, bad JSON: next provider, no waiting
                 last = e
         raise LLMError(f"all providers failed: {last!r}")
+
+
+async def decide(state, questions, timeout=10.0):
+    """Oumi decision model (Iris): a probability per narrow question about `state`, no generated text.
+    Returns the `answers` object, e.g. {"name": {"type": "noul", "noul": 0.93}}. Callers set the hard deadline."""
+    key, project = OUMI
+    async with SEM["oumi"]:
+        r = await _http.post("https://inference.oumi.ai/v1/systemone", headers={"X-API-Key": key}, timeout=timeout,
+                             json={"model": f"projects/{project}/models/iris-latest", "state": state,
+                                   "questions": questions})
+    if r.status_code != 200:
+        raise LLMError(f"oumi {r.status_code}: {r.text[:200]}")
+    return r.json()["answers"]
 
 
 async def search(query, limit=5, timeout=20.0, page_timeout=8.0):
@@ -199,6 +222,10 @@ async def telegram(text, timeout=5.0):
         return True
     if not (token and chat):
         return False
-    r = await _http.post(f"https://api.telegram.org/bot{token}/sendMessage", timeout=timeout,
-                         json={"chat_id": chat, "text": text[:4000], "disable_web_page_preview": True})
+    t = time.monotonic()
+    try:
+        r = await _http.post(f"https://api.telegram.org/bot{token}/sendMessage", timeout=timeout,
+                             json={"chat_id": chat, "text": text[:4000], "disable_web_page_preview": True})
+    finally:  # real sends only: mock/unconfigured return in 0 s and would quote delivery as free
+        calibration.record("deliver", time.monotonic() - t)
     return r.status_code == 200

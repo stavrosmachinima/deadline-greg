@@ -87,3 +87,31 @@ def test_gemini_search_one_page_per_cited_source(monkeypatch):
     pages = asyncio.run(tools.search("q"))
     assert pages == [{"url": "https://r0.example/", "title": "a.com", "markdown": "s1\ns2"},
                      {"url": "https://r1.example/", "title": "b.com", "markdown": "s1"}]
+
+
+def test_gemini_thinking_headroom_and_truncation(monkeypatch):
+    """Gemini counts thinking against maxOutputTokens: medium synth at 2500 thought ~2.5K tokens and returned
+    an empty or cut-off brief (finishReason MAX_TOKENS). Headroom for thinking; a truncated answer is a failure."""
+    sent = []
+
+    class R:
+        status_code = 200
+        def __init__(self, finish): self.finish = finish
+        def json(self):
+            return {"candidates": [{"finishReason": self.finish, "content": {"parts": [{"text": "half a bri"}]}}]}
+
+    def post(finish):
+        async def p(url, headers, json):
+            sent.append(json["generationConfig"]["maxOutputTokens"])
+            return R(finish)
+        return p
+
+    monkeypatch.setitem(tools.KEYS, "gemini", "k")
+    monkeypatch.setattr(tools, "EFFORT", {"synth": "medium"})
+    monkeypatch.setattr(tools._http, "post", post("MAX_TOKENS"))
+    with pytest.raises(tools.LLMError):
+        asyncio.run(tools._call_gemini("synth", "", "", None, 2500))
+    assert sent[0] > 2500 + 2628  # medium: room for the most thinking measured (2628) on top of the answer
+    monkeypatch.setattr(tools._http, "post", post("STOP"))
+    assert asyncio.run(tools._call_gemini("draft", "", "", None, 2500)) == "half a bri"
+    assert sent[1] == 2500  # low effort barely thinks: cap unchanged

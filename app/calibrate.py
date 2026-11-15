@@ -1,7 +1,8 @@
 """M0 measurements. Rerun on the demo network before presenting.
   python -m app.calibrate models              check model ids against the providers' live lists
   python -m app.calibrate ramp                per-provider concurrency ramp -> data/caps.json
-  python -m app.calibrate seed "task" ...     real runs at a generous deadline -> data/calibration.json"""
+  python -m app.calibrate seed "task" ...     real runs at a generous deadline -> data/calibration.json
+  python -m app.calibrate oumi                Oumi Iris latency, probabilities and concurrency cap for verify"""
 import asyncio
 import json
 import sys
@@ -35,7 +36,36 @@ PROBE = {
     "firecrawl": lambda i: tools.search(f"{TOPICS[i % 12]} {ANGLES[i // 12 % 5]}", limit=3, timeout=20),
     "anthropic": lambda i: tools._call_claude("extract", "Answer in one word.", f"Capital of country #{i}?", None, 20),
     "gemini": lambda i: tools._call_gemini("extract", "Answer in one word.", f"Capital of country #{i}?", None, 20),
+    "oumi": lambda i: tools.decide({"claim": f"{TOPICS[i % 12]} raised funding in 2025.", "page": OUMI_PAGE}, _supports()),
 }
+# verify-sized input (~3000 chars) so the latency matches a real check
+OUMI_PAGE = ("Stripe is a payments company founded in 2010 by Patrick and John Collison. " * 40)[:2900] + \
+    " Stripe said it processed $1.4 trillion in total payment volume in 2024, up 38% from the year before."
+
+
+def _supports():
+    from . import agents
+    return agents.SUPPORTS
+
+
+async def oumi():
+    """Latency and probabilities on a supported and an unsupported claim, then the concurrency cap.
+    Use the output to set OUMI_WAIT (~2x max latency) and OUMI_MIN (between the two prob ranges) in agents.py."""
+    if not all(tools.OUMI):
+        return print("OUMI_API_KEY and OUMI_PROJECT_ID missing in .env")
+    for name, claim in {"supported": "Stripe processed $1.4 trillion in payments in 2024.",
+                        "unsupported": "Stripe was acquired by Visa in 2024."}.items():
+        lat, probs = [], []
+        for _ in range(10):
+            t = time.monotonic()
+            a = await tools.decide({"claim": claim, "page": OUMI_PAGE}, _supports(), 30)
+            lat.append(time.monotonic() - t)
+            probs.append(a["supports"]["noul"])
+        lat.sort()
+        print(f"{name:11} p50={lat[4]:.2f}s max={lat[-1]:.2f}s prob={min(probs):.2f}..{max(probs):.2f}")
+    caps = {**tools._caps(), "oumi": await ramp_one("oumi")}
+    (tools.ROOT / "data" / "caps.json").write_text(json.dumps(caps, indent=1))
+    print("caps.json:", caps)
 
 
 async def _timed(coro):
@@ -89,6 +119,8 @@ if __name__ == "__main__":
         asyncio.run(models())
     elif cmd == "ramp":
         asyncio.run(ramp())
+    elif cmd == "oumi":
+        asyncio.run(oumi())
     elif cmd == "seed" and rest:
         asyncio.run(seed(rest))
     else:

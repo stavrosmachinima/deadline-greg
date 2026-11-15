@@ -7,7 +7,7 @@ Events (emit(type, t=<elapsed s>, **data)), also the UI/SSE contract:
   agent_status   id, round, q, status (queued|running|done|failed|cancelled), n_facts?, seconds?
   lead           questions
   gate_hit       stage, dropped
-  verify_result  fact, verified, url?
+  verify_result  fact, verified, url?, conf?
   draft_ready    version, md
   brief_ready    kind (synth|revised), md
   stage_done     stage, seconds, est_s, held (true: done inside est_s, nothing cut | false | null: started with < est_s)
@@ -161,7 +161,8 @@ async def run(task, questions, deadline_s, tools, cal, cap, emit, level=None):
                     r = await tools.verify(f)
                 if r and r.get("verified"):
                     f["verified"], f["url2"] = True, r.get("url")
-                ev("verify_result", fact=f["fact"], verified=bool(f.get("verified")), url=f.get("url2"))
+                ev("verify_result", fact=f["fact"], verified=bool(f.get("verified")), url=f.get("url2"),
+                   conf=(r or {}).get("conf"))  # Oumi's probability; None when the LLM gave the verdict
 
             cut = await wait_all([check(f) for f in claims], until, "verify")
             st["verified"] = True
