@@ -110,6 +110,16 @@ def _facts_block(facts, limit=150):
                      for i, f in enumerate(facts[:limit]))
 
 
+def phone_text(md, stats):
+    quoted = stats.get("quoted")
+    level = f"{stats['level']} level" + (f" (quoted {quoted})" if quoted and quoted != stats["level"] else "")
+    kind = {"draft": " · early draft, final writer was late", "cards": " · raw findings, no brief written"}
+    foot = (f"\n\n— T-Minus: delivered {stats['t_minus']:.0f}s before the deadline · {level} · "
+            f"{stats['agents']} agents ({stats['dropped']} dropped) · "
+            f"{stats['verified_facts']}/{stats['facts']} facts verified{kind.get(stats.get('kind'), '')}")
+    return md + foot
+
+
 class Agents:
     sim = False
 
@@ -167,10 +177,4 @@ class Agents:
 
     @timed("deliver")
     async def phone(self, md, stats):
-        quoted = stats.get("quoted")
-        level = f"{stats['level']} level" + (f" (quoted {quoted})" if quoted and quoted != stats["level"] else "")
-        kind = {"draft": " · early draft, final writer was late", "cards": " · raw findings, no brief written"}
-        foot = (f"\n\n— T-Minus: delivered {stats['t_minus']:.0f}s before the deadline · {level} · "
-                f"{stats['agents']} agents ({stats['dropped']} dropped) · "
-                f"{stats['verified_facts']}/{stats['facts']} facts verified{kind.get(stats.get('kind'), '')}")
-        return await tools.telegram(md + foot)
+        return await tools.telegram(phone_text(md, stats))

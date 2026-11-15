@@ -108,6 +108,7 @@ button:disabled{cursor:default;opacity:.45}
 .pill{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 12px;border-radius:999px;font-size:.82rem;font-weight:600;white-space:nowrap}
 .pill.replay{background:color-mix(in srgb,var(--g2) 16%,transparent);color:color-mix(in srgb,var(--g2) 70%,var(--ink))}
 .pill.plain{background:var(--fill);color:var(--ink2);font-weight:550}
+.pill.sim{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn-t)}
 
 /* fields */
 .field{width:100%;height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--sep);background:var(--mat-strong);color:var(--ink);font:inherit}
@@ -413,7 +414,7 @@ td .y{color:var(--ok-t)}td .n{color:var(--bad-t)}
   <!-- State 2 + 3: running / done -->
   <section id="vRun" hidden>
     <div id="activity" class="activity"><div class="act-in">
-      <div class="act-head"><span class="orb"></span><span id="runTask"></span><span id="replayBadge" class="pill replay" hidden><svg class="i"><use href="#i-replay"/></svg>Replay of a recorded run</span></div>
+      <div class="act-head"><span class="orb"></span><span id="runTask"></span><span id="replayBadge" class="pill replay" hidden><svg class="i"><use href="#i-replay"/></svg>Replay of a recorded run</span><span id="simBadge" class="pill sim" hidden>Simulated</span></div>
       <div id="countdown" role="timer" aria-live="off">--:--</div>
       <div id="runInfo"></div>
       <div id="doneBar" hidden></div>
@@ -566,7 +567,8 @@ function renderQuote(q) {
   const recLv = LEVELS[Math.min(idx + 1, 2)];
   const foot = '<p class="q-foot">' + (q.questions || []).length + " research questions, planned in " + q.plan_s + " s · " +
     LEVELS.map(l => LVN[l] + " " + fmt(per[l])).join(" · ") +
-    (q.unmeasured && q.unmeasured.length ? '<br><span class="w">Estimate uses default timings for: ' + esc(q.unmeasured.join(", ")) + "</span>" : "") + "</p>";
+    (q.unmeasured && q.unmeasured.length ? '<br><span class="w">Estimate uses default timings for: ' + esc(q.unmeasured.join(", ")) + "</span>" : "") +
+    (q.sim ? '<br><span class="w">Simulated: no live web research in this run.</span>' : "") + "</p>";
   let h = '<div class="quote">';
   if (q.decision === null) {
     h += qHead("clock", "warn", "Not possible in " + fmt(D) + ".", esc(q.reason || "")) +
@@ -600,7 +602,7 @@ function resetRun(task) {
   $("runTask").textContent = task || "";
   setCD("--:--"); $("countdown").className = "";
   $("activity").className = "activity live"; document.body.classList.add("live");
-  $("replayBadge").hidden = true;
+  $("replayBadge").hidden = true; $("simBadge").hidden = true;
   $("stageBar").innerHTML = STAGES.map(s => '<li class="stg" id="stg-' + s + '"><span class="mk">' + ic("check") + "</span>" + NAME[s] + "</li>").join("");
   $("tlSegs").innerHTML = ""; $("tlFill").style.width = "0"; $("tlEnd").textContent = "";
   $("runInfo").textContent = ""; $("runInfo").hidden = false; $("doneBar").hidden = true;
@@ -673,6 +675,7 @@ function onEvent(e) {
       S.deadline = e.deadline_s;
       $("runTask").textContent = e.task + (e.best_effort ? " · best effort, unverified" : "");
       if (e.replay) $("replayBadge").hidden = false;
+      if (e.sim) $("simBadge").hidden = false;
       setCD(pad(fmt(e.deadline_s)));
       $("tlEnd").textContent = fmt(e.deadline_s) + " · deadline";
       break;
