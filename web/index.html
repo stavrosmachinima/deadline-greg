@@ -172,6 +172,8 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .q-ic.ok{background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok-t)}
 .q-title{margin:0;font-size:clamp(1.7rem,2.6vw,2.3rem);font-weight:400;letter-spacing:-.035em;line-height:1.1}
 .q-sub{margin:6px 0 0;color:var(--ink2);font-size:1.02rem;max-width:62ch}
+.q-by{margin:12px 0 0;color:var(--ink2);font-size:.95rem;font-variant-numeric:tabular-nums}
+.q-by b{color:var(--ink)}
 .opts{display:grid;gap:10px;margin-top:22px}
 .opt{display:grid;grid-template-columns:7.5rem minmax(0,1fr) auto;align-items:center;gap:16px;width:100%;padding:14px 16px 14px 22px;border:0;border-radius:18px;
   text-align:left;background:var(--fill);transition:background .2s,transform .15s var(--ease)}
@@ -567,15 +569,19 @@ function renderQuote(q) {
   const foot = '<p class="q-foot">' + (q.questions || []).length + " research questions, planned in " + q.plan_s + " s · " +
     LEVELS.map(l => LVN[l] + " " + fmt(per[l])).join(" · ") +
     (q.unmeasured && q.unmeasured.length ? '<br><span class="w">Estimate uses default timings for: ' + esc(q.unmeasured.join(", ")) + "</span>" : "") + "</p>";
+  // who made the depth call; the time verdict is always the measured arithmetic
+  const by = '<p class="q-by"><b>' + ({oumi: "Oumi", fallback: "Default plan"}[q.level_by] || "Planner") + ":</b> needs " +
+    LVN[q.min_level].toLowerCase() + " depth" + (q.level_conf != null ? " (" + Math.round(q.level_conf * 100) + "%)" : "") +
+    " · takes " + fmt(per[q.min_level]) + " · you have " + fmt(D) + "</p>";
   let h = '<div class="quote">';
   if (q.decision === null) {
-    h += qHead("clock", "warn", "Not possible in " + fmt(D) + ".", esc(q.reason || "")) +
+    h += qHead("clock", "warn", "Not possible in " + fmt(D) + ".", esc(q.reason || "")) + by +
       '<div class="opts">' + qOpt(q.minimum_s, "Minimum", LV[q.min_level], "") + qOpt(q.recommended_s, "Recommended", LV[recLv], "rec") + "</div>" +
       '<div class="q-alt"><button class="btn ghost" data-d="' + D + '" data-be="1">Best effort in ' + fmt(D) + ", unverified</button>" +
       '<span class="ink3">The clock hasn’t started yet.</span></div>';
   } else {
     const next = LEVELS[LEVELS.indexOf(q.decision) + 1];
-    h += qHead("check", "ok", "Fits in " + fmt(D) + ".", LVN[q.decision] + " depth: " + LV[q.decision] + ".");
+    h += qHead("check", "ok", "Fits in " + fmt(D) + ".", LVN[q.decision] + " depth: " + LV[q.decision] + ".") + by;
     if (D < per.deep && next) h += '<p class="upsell"><b>+' + fmt(per[next] - D) + "</b> more would buy " + LVN[next].toLowerCase() + " depth: " + LV[next] + ".</p>";
     h += '<div class="q-alt"><button class="btn pri lg" data-d="' + D + '">' + ic("play") + "Start the clock</button></div>";
   }

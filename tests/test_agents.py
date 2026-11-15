@@ -1,5 +1,7 @@
 import asyncio
 
+import pytest
+
 from app import agents, calibration, tools
 
 
@@ -68,3 +70,46 @@ def test_verify_asks_oumi_first_and_falls_back_to_llm(monkeypatch):
     out = asyncio.run(a.verify(fact))
     assert out["verified"] and 0.86 <= out["conf"] <= 0.97 and out == asyncio.run(a.verify(fact))
     assert 0.19 <= agents._fake_conf("claim", False) <= 0.41
+
+
+def test_pick_level_deep_first_then_quick():
+    assert agents.pick_level(0.9, 0.9, 0.5, 0.5) == ("deep", 0.9)
+    assert agents.pick_level(0.2, 0.7, 0.5, 0.5) == ("quick", 0.7)
+    assert agents.pick_level(0.2, 0.3, 0.5, 0.5) == ("standard", 0.7)  # neither: 1 - the stronger yes
+    assert agents.pick_level(0.5, 0.0, 0.5, 0.5)[0] == "deep"  # at the threshold counts
+
+
+def test_level_asks_oumi_and_mock_only_relabels(monkeypatch):
+    async def decide(state, questions, timeout=None):
+        assert set(questions) == {"acts_on", "one_lookup"} and state == {"task": "t"}
+        return {"acts_on": {"type": "noul", "noul": 0.1}, "one_lookup": {"type": "noul", "noul": 0.93}}
+
+    async def boom(state, questions, timeout=None):
+        raise RuntimeError("503")
+
+    a, plan = agents.Agents(), {"min_level": "standard", "questions": ["q"]}
+    monkeypatch.setattr(tools, "decide", decide)
+    monkeypatch.setattr(agents, "FAKE_CONF", False)
+    monkeypatch.setattr(tools, "OUMI", (None, None))
+    assert asyncio.run(a.level("t")) is None and a.fake_level("t", plan) is None
+    monkeypatch.setattr(agents, "FAKE_CONF", True)  # no keys + flag: the planner's level, made-up stable percentage
+    fake = a.fake_level("t", plan)
+    assert fake["level"] == "standard" and 0.86 <= fake["conf"] <= 0.97 and fake == a.fake_level("t", plan)
+    assert a.fake_level("t", {**plan, "fallback": True}) is None
+    monkeypatch.setattr(tools, "OUMI", ("key", "project"))  # real keys: Oumi decides, the mock is off
+    assert asyncio.run(a.level("t")) == {"level": "quick", "conf": 0.93}
+    assert a.fake_level("t", plan) is None
+    monkeypatch.setattr(tools, "decide", boom)  # error reaches the quote's _bounded -> planner's level
+    with pytest.raises(RuntimeError):
+        asyncio.run(a.level("t"))
+
+
+def test_level_call_says_who_decided():
+    from app import main
+    p = {"questions": ["q"], "min_level": "quick", "reason": "planner reason"}
+    assert main.level_call(p, None) == {**p, "level_by": "planner", "level_conf": None}
+    assert main.level_call({**p, "fallback": True}, None)["level_by"] == "fallback"
+    same = main.level_call(p, {"level": "quick", "conf": 0.9})
+    assert (same["reason"], same["level_by"], same["level_conf"]) == ("planner reason", "oumi", 0.9)
+    diff = main.level_call(p, {"level": "deep", "conf": 0.8})  # Oumi overrules: the planner's reason no longer fits
+    assert diff["min_level"] == "deep" and diff["reason"] == main.LEVEL_REASON["deep"]

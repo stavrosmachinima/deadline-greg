@@ -30,6 +30,12 @@ class SimTools:
             lv, why = "quick", "Single-entity lookup: one round of parallel research is enough."
         return {"questions": [f"{task}: {a}" for a in ANGLES], "min_level": lv, "reason": why}
 
+    async def level(self, task):
+        return None  # no Oumi in simulation: the planner's level stands
+
+    def fake_level(self, task, plan):
+        return None
+
     async def subagent(self, q):
         if random.random() < 0.05:
             await asyncio.sleep(1e9)  # simulated hung page

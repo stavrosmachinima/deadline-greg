@@ -41,6 +41,22 @@ def fallback_plan(task):
             "reason": "Planner was late; default plan of 6 questions at standard level.", "fallback": True}
 
 
+LEVEL_REASON = {  # Oumi gives no text: when its level overrules the planner's, the planner's reason no longer fits
+    "quick": "A lookup about one entity: one round of research is enough.",
+    "standard": "Several entities or multi-step facts: needs a follow-up round and double-sourced facts.",
+    "deep": "A decision someone will act on: needs follow-up, verification and a review pass.",
+}
+
+
+def level_call(p, o):
+    """Who decided the depth: Oumi when it answered, else the planner, else the fallback default.
+    The time verdict stays timing.decide on measured latencies."""
+    if not o:
+        return {**p, "level_by": "fallback" if p.get("fallback") else "planner", "level_conf": None}
+    reason = p["reason"] if o["level"] == p["min_level"] else LEVEL_REASON[o["level"]]
+    return {**p, "min_level": o["level"], "reason": reason, "level_by": "oumi", "level_conf": o["conf"]}
+
+
 class Run:
     """In-memory event list + JSONL file + wake-up for SSE subscribers."""
 
@@ -96,9 +112,12 @@ def index():
 @app.post("/api/quote")
 async def make_quote(body: QuoteReq):
     t0 = time.monotonic()
-    p = await engine._bounded(TOOLS.plan(body.task), 9.0)  # quote has a 10 s hard cap
+    # the planner writes the questions; Oumi, at the same time, says how deep the task needs to go
+    p, o = await asyncio.gather(engine._bounded(TOOLS.plan(body.task), 9.0),  # quote has a 10 s hard cap
+                                engine._bounded(TOOLS.level(body.task), 9.0))
     if not (p and p.get("questions") and p.get("min_level") in timing.LEVELS):
         p = fallback_plan(body.task)
+    p = level_call(p, o or TOOLS.fake_level(body.task, p))
     cal, cap = cal_and_cap()
     q = timing.quote(len(p["questions"]), p["min_level"], cal, cap)
     deadline_s = body.minutes * 60
