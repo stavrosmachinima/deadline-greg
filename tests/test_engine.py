@@ -64,11 +64,11 @@ class Fake:
         return await self._act("phone", 0.01, True)
 
 
-def go(tools, questions=("a", "b", "c"), deadline=3.0):
+def go(tools, questions=("a", "b", "c"), deadline=3.0, level=None):
     events = []
     t0 = time.monotonic()
     out = asyncio.run(run("task", list(questions), deadline, tools, CAL, 8,
-                          lambda type, **d: events.append({"type": type, **d})))
+                          lambda type, **d: events.append({"type": type, **d}), level))
     return out, events, time.monotonic() - t0
 
 
@@ -136,3 +136,44 @@ def test_stage_started_behind_schedule_does_not_count_against_estimate():
     out, ev, dt = go(Fake(hang={"synth"}), deadline=0.3)
     synth = next(e for e in ev if e["type"] == "stage_done" and e["stage"] == "synth")
     assert synth["held"] is None
+
+
+def test_quoted_standard_delivers_early_without_review():
+    out, ev, dt = go(Fake(), level="standard")
+    assert out["kind"] == "synth" and out["rounds"] == 2
+    assert out["level"] == "standard" and out["quoted"] == "standard"
+    assert not any(e["type"] == "stage_started" and e["stage"] == "review" for e in ev)
+    assert out["t_minus"] > 1.0  # spare time handed back
+
+
+class LeadOnce(Fake):
+    """Lead output scripted per call: None = failure."""
+    def __init__(self, *outs):
+        super().__init__()
+        self.outs = list(outs)
+
+    async def lead(self, task, facts):
+        out = self.outs.pop(0) if self.outs else ["follow-up question"]
+        if out is None:
+            raise RateLimited("lead")
+        return out
+
+
+def test_lead_failure_is_retried_not_terminal():
+    out, ev, dt = go(LeadOnce(None))
+    assert out["rounds"] == 3 and out["level"] == "deep"
+
+
+def test_lead_no_gaps_stops_rounds_without_lowering_level():
+    out, ev, dt = go(LeadOnce([]))
+    assert out["rounds"] == 1 and out["saturated"]
+    assert out["level"] == "deep"
+
+
+def test_level_comes_from_outcomes_not_stages_started():
+    class Unverified(Fake):
+        async def verify(self, fact):
+            return {"verified": False}
+    out, ev, dt = go(Unverified())
+    assert out["rounds"] == 3 and out["verified"] and out["kind"] == "revised"
+    assert out["verified_facts"] == 0 and out["level"] == "quick"

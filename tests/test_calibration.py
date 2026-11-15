@@ -10,13 +10,13 @@ def test_p90_conformal_rank_and_defaults(tmp_path, monkeypatch):
     assert t["synth"] == 10.0  # rank ceil(0.9 * 11) = 10, not nearest-rank 9
     assert t["lead"] == calibration.DEFAULTS["lead"]  # unmeasured op falls back
     assert calibration.measured() == ["synth"]
-    # keeps only the last 50
-    for _ in range(60):
+    # keeps only the last KEEP
+    for _ in range(calibration.KEEP + 10):
         calibration.record("synth", 1.0)
     assert calibration.table()["synth"] == 1.0
     # persisted
     monkeypatch.setattr(calibration, "_samples", calibration._load())
-    assert len(calibration._samples["synth"]) == 50
+    assert len(calibration._samples["synth"]) == calibration.KEEP
 
 
 def test_p90_rank_covers_90_percent_of_new_samples(monkeypatch):

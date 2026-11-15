@@ -1,10 +1,10 @@
-"""Measured latency per op: last 50 samples, p50/p90, one JSON file."""
+"""Measured latency per op: last 200 samples, p50/p90, one JSON file."""
 import json
 import math
 from pathlib import Path
 
 PATH = Path(__file__).resolve().parent.parent / "data" / "calibration.json"
-KEEP = 50
+KEEP = 200  # ~10-25 runs of sub-agent samples; one run is correlated, not 50 independent draws
 # ponytail: placeholder p90s used only until `python -m app.calibrate` measures real ones;
 # the quote is flagged uncalibrated while any op it needs is still on a default.
 DEFAULTS = {"plan": 6.0, "subagent": 25.0, "lead": 8.0, "verify": 15.0, "synth": 20.0,

@@ -55,3 +55,10 @@ def test_timeout_is_hard(providers):
     with pytest.raises(TimeoutError):
         asyncio.run(tools.llm("synth", "", "", 0.2))
     assert time.monotonic() - t < 0.5
+
+
+def test_slow_primary_does_not_eat_the_timeout(providers):
+    # failover alone only fired on fast errors; a hung primary used to time out extract/verify/draft
+    providers(fake(5, out="hung claude"), fake(0.05, out="gemini"))
+    for role in ("extract", "verify", "draft", "critique", "revise"):
+        assert asyncio.run(tools.llm(role, "", "", 1)) == "gemini"

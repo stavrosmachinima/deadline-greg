@@ -10,6 +10,8 @@ MIN_RESERVE = 5.0  # seconds; tests shrink it to run second-scale deadlines
 MAX_ROUNDS = 3
 VERIFY_CLAIMS = 8
 LEVELS = ["quick", "standard", "deep"]
+# what each level buys: rounds, verify, review. The engine stops there (deliver early, spare time goes back to the user)
+NEED = {"quick": (1, False, False), "standard": (2, True, False), "deep": (MAX_ROUNDS, True, True)}
 LEVEL_STAGES = {
     "quick": ["round1", "synth", "deliver"],
     "standard": ["round1", "round", "verify", "synth", "deliver"],
@@ -67,20 +69,23 @@ def tail_s(st: dict, cal: dict, deadline_s: float) -> float:
     return t
 
 
-def next_stage(remaining_s: float, st: dict, n_q: int, cal: dict, cap: int, deadline_s: float = 0) -> str:
-    """Pick the next stage. An optional stage starts only if it plus all mandatory stages fit."""
+def next_stage(remaining_s: float, st: dict, n_q: int, cal: dict, cap: int, deadline_s: float = 0,
+               target: str = "deep") -> str:
+    """Pick the next stage, up to the target level. An optional stage starts only if it plus all mandatory
+    stages fit. target=deep with a generous deadline is the old greedy behaviour (calendar runs, best effort)."""
     if st["rounds"] == 0:
         return "round"
+    max_rounds, want_verify, want_review = NEED[target]
     tail = tail_s(st, cal, deadline_s)
     if not st["synthesized"]:
         if not st["verified"]:
-            verify = stage_cost("verify", n_q, cal, cap)
-            if (st["rounds"] < MAX_ROUNDS and not st["exhausted"]
+            verify = stage_cost("verify", n_q, cal, cap) if want_verify else 0.0
+            if (st["rounds"] < max_rounds and not st["exhausted"]
                     and remaining_s >= stage_cost("round", n_q, cal, cap) + verify + tail):
                 return "round"
-            if remaining_s >= verify + tail:
+            if want_verify and remaining_s >= verify + tail:
                 return "verify"
         return "synth"
-    if not st["reviewed"] and remaining_s >= stage_cost("review", n_q, cal, cap) + tail:
+    if want_review and not st["reviewed"] and remaining_s >= stage_cost("review", n_q, cal, cap) + tail:
         return "review"
     return "deliver"

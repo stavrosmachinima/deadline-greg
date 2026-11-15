@@ -94,3 +94,12 @@ def test_next_stage_after_synth_review_only_if_it_fits():
     assert next_stage(review + tail + 1, s, 6, CAL, 32) == "review"
     assert next_stage(review + tail - 1, s, 6, CAL, 32) == "deliver"
     assert next_stage(1000, {**s, "reviewed": True}, 6, CAL, 32) == "deliver"
+
+
+def test_next_stage_stops_at_target_level():
+    # deliver early: a generous deadline does not buy stages beyond the quoted level
+    assert next_stage(1000, st(rounds=1), 6, CAL, 32, target="quick") == "synth"
+    assert next_stage(1000, st(rounds=2), 6, CAL, 32, target="standard") == "verify"
+    done = st(rounds=2, verified=True, synthesized=True)
+    assert next_stage(1000, done, 6, CAL, 32, target="standard") == "deliver"
+    assert next_stage(1000, done, 6, CAL, 32, target="deep") == "review"

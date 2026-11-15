@@ -84,6 +84,10 @@ class RunReq(BaseModel):
     best_effort: bool = False
 
 
+class FollowReq(BaseModel):
+    task: str
+
+
 @app.get("/")
 def index():
     return FileResponse(ROOT / "web" / "index.html")
@@ -99,23 +103,24 @@ async def make_quote(body: QuoteReq):
     q = timing.quote(len(p["questions"]), p["min_level"], cal, cap)
     deadline_s = body.minutes * 60
     qid = uuid.uuid4().hex[:8]
-    QUOTES[qid] = {"task": body.task, **p}
+    QUOTES[qid] = {"task": body.task, **p, "quote": q}
     unmeasured = [] if SIM else [op for op in cal if op not in calibration.measured()]
     return {"quote_id": qid, "task": body.task, "deadline_s": deadline_s, **p, **q, "cap": cap,
             "decision": timing.decide(q, p["min_level"], deadline_s), "plan_s": round(time.monotonic() - t0, 2),
             "unmeasured": unmeasured, "sim": SIM}
 
 
-def start_run(task, questions, deadline_s, auto=False, best_effort=False):
+def start_run(task, questions, deadline_s, auto=False, best_effort=False, level=None, parent=None):
     rid = time.strftime("%m%d-%H%M%S-") + uuid.uuid4().hex[:4]
     cal, cap = cal_and_cap()
-    meta = {"task": task, "deadline_s": deadline_s, "auto": auto, "best_effort": best_effort,
+    meta = {"task": task, "deadline_s": deadline_s, "auto": auto, "best_effort": best_effort, "level": level,
+            "parent": parent,
             "sim": SIM, "started_at": time.time(), "cal": cal, "cap": cap}
     run = RUNS[rid] = Run(rid, meta)
 
     async def go():
         try:
-            await engine.run(task, questions, deadline_s, TOOLS, cal, cap, run.emit)
+            await engine.run(task, questions, deadline_s, TOOLS, cal, cap, run.emit, level)
         except Exception as e:  # engine is not supposed to raise; never leave a run hanging
             run.emit("error", error=repr(e))
         finally:
@@ -131,7 +136,34 @@ async def create_run(body: RunReq):
     q = QUOTES.get(body.quote_id)
     if not q:
         raise HTTPException(404, "unknown quote")
-    return {"run_id": start_run(q["task"], q["questions"], body.deadline_s, best_effort=body.best_effort)}
+    level = timing.decide(q["quote"], q["min_level"], body.deadline_s)
+    if level is None and not body.best_effort:  # the refusal is enforced here, not only in the UI
+        raise HTTPException(409, {"error": "not feasible", "minimum_s": q["quote"]["minimum_s"],
+                                  "recommended_s": q["quote"]["recommended_s"]})
+    return {"run_id": start_run(q["task"], q["questions"], body.deadline_s, best_effort=body.best_effort,
+                                level=level)}
+
+
+@app.post("/api/runs/{rid}/followup")
+async def followup(rid: str, body: FollowReq):
+    """Spend the time a delivered run handed back on something the user adds. Same hard end as the parent:
+    the new run's deadline is whatever is left of the parent's, so it cannot run past it."""
+    parent = RUNS.get(rid)
+    if not parent:
+        raise HTTPException(404, "unknown or finished-and-unloaded run")
+    if not parent.done:
+        raise HTTPException(409, "run still in progress")
+    end = parent.meta["started_at"] + parent.meta["deadline_s"]
+    p = await engine._bounded(TOOLS.plan(body.task), min(9.0, end - time.time())) or fallback_plan(body.task)
+    cal, cap = cal_and_cap()
+    q = timing.quote(len(p["questions"]), "quick", cal, cap)
+    deadline_s = end - time.time()
+    level = timing.decide(q, "quick", deadline_s)
+    if level is None:
+        raise HTTPException(409, f"not enough time left: {max(0.0, deadline_s):.0f} s left, "
+                                 f"the shortest brief needs {q['minimum_s']:.0f} s")
+    return {"run_id": start_run(body.task, p["questions"], deadline_s, level=level, parent=rid),
+            "level": level, "deadline_s": round(deadline_s, 1)}
 
 
 @app.post("/api/simulate_calendar")
@@ -211,12 +243,15 @@ async def live():
 def summarize(events):
     meta = events[0] if events and events[0]["type"] == "meta" else {}
     d = next((e for e in events if e["type"] == "delivered"), None)
+    ph = next((e for e in events if e["type"] == "phone"), None)
     stages = [{"stage": e["stage"], "est_s": e["est_s"], "actual_s": e["seconds"], "held": e.get("held")}
               for e in events if e["type"] == "stage_done"]
     return {"task": meta.get("task"), "deadline_s": meta.get("deadline_s"), "auto": meta.get("auto"),
             "sim": meta.get("sim"), "started_at": meta.get("started_at"),
             "delivered_t": d and d["t"], "kind": d and d["kind"], "stats": d and d["stats"],
-            "on_time": bool(d and d["t"] <= meta.get("deadline_s", 0)), "stages": stages}
+            "parent": meta.get("parent"), "phone_ok": bool(ph and ph["ok"]),
+            # on time = on the phone before zero, not just the internal delivered event
+            "on_time": bool(d and ph and ph["ok"] and ph["t"] <= meta.get("deadline_s", 0)), "stages": stages}
 
 
 @app.get("/api/runs")
@@ -225,17 +260,17 @@ def list_runs():
     for p in sorted(RUNS_DIR.glob("*.jsonl"), reverse=True):
         if p.stem in RUNS and not RUNS[p.stem].done:
             continue
-        out.append({"id": p.stem, **summarize(load_events(p.stem))})
+        r = {"id": p.stem, **summarize(load_events(p.stem))}
+        if not r["sim"]:  # simulated runs are not real research: never listed
+            out.append(r)
     return out
 
 
 @app.get("/api/stats")
 def stats():
     runs = [r for r in list_runs() if r["delivered_t"] is not None]
-    real = [r for r in runs if not r["sim"]]
-    stages = [s for r in real for s in r["stages"]]
-    return {"runs": len(real), "on_time": sum(r["on_time"] for r in real),
-            "sim_runs": len(runs) - len(real), "sim_on_time": sum(r["on_time"] for r in runs if r["sim"]),
+    stages = [s for r in runs for s in r["stages"]]
+    return {"runs": len(runs), "on_time": sum(r["on_time"] for r in runs),
             # quote hit rate: stages that finished inside their estimate, of those given their full estimate
             "held": sum(s["held"] is True for s in stages), "held_of": sum(s["held"] is not None for s in stages),
             "stages": stages}

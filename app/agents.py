@@ -1,5 +1,6 @@
 """Real tools for the engine: planner, research sub-agent, lead, verifier, writer, critic, phone.
-Each op records its latency (success only) so quotes come from measurements."""
+Each op records its latency so quotes come from measurements."""
+import asyncio
 import time
 from datetime import date
 from functools import wraps
@@ -8,12 +9,21 @@ from urllib.parse import urlparse
 from . import calibration, tools
 
 
-def timed(op):
+def timed(op, censored=True):
+    """Record latency. A call cut by its deadline (cancel or timeout) is recorded as the time it ran: a lower
+    bound, but above the p90 whenever the cut was at 1.2 x p90, which is all a quantile needs. Dropping cut calls
+    (the old behaviour) shrank the p90, tightened the cut, dropped more: a ratchet. Fast errors are not recorded.
+    censored=False for ops cancelled on purpose (the insurance draft at delivery)."""
     def deco(fn):
         @wraps(fn)
         async def w(*a, **kw):
             t = time.monotonic()
-            out = await fn(*a, **kw)
+            try:
+                out = await fn(*a, **kw)
+            except (asyncio.CancelledError, TimeoutError):
+                if censored:
+                    calibration.record(op, time.monotonic() - t)
+                raise
             calibration.record(op, time.monotonic() - t)
             return out
         return w
@@ -58,7 +68,7 @@ same thing (minor wording differences are fine). url: the page that confirms it,
 {UNTRUSTED}"""
 
 SYS_WRITE = """You write a one-page brief for someone walking into a meeting. Use ONLY the numbered facts given;
-never add outside knowledge. Markdown, at most 350 words, exactly this structure:
+never add outside knowledge. Prefer facts marked verified when facts overlap. Markdown, at most 350 words, exactly this structure:
 
 # <short title>
 **Bottom line:** <1-2 sentences: the single most useful thing to know walking in>
@@ -93,7 +103,9 @@ def _pages_block(pages, n=5000):
     return "\n\n".join(f'<page url="{p["url"]}" title="{p["title"]}">\n{p["markdown"][:n]}\n</page>' for p in pages)
 
 
-def _facts_block(facts, limit=60):
+def _facts_block(facts, limit=150):
+    # verified first; limit covers 3 rounds x 10 questions x 5 facts, so later rounds reach the writer
+    facts = sorted(facts, key=lambda f: not f.get("verified"))
     return "\n".join(f"[{i + 1}] {f['fact']} | source: {f['url']}" + (" | verified" if f.get("verified") else "")
                      for i, f in enumerate(facts[:limit]))
 
@@ -141,7 +153,7 @@ class Agents:
     async def synth(self, task, facts):
         return await self._write("synth", task, facts)
 
-    @timed("draft")
+    @timed("draft", censored=False)
     async def draft(self, task, facts):
         return await self._write("draft", task, facts)
 
@@ -155,6 +167,10 @@ class Agents:
 
     @timed("deliver")
     async def phone(self, md, stats):
-        foot = (f"\n\n— T-Minus: delivered {stats['t_minus']:.0f}s before the deadline · {stats['level']} level · "
-                f"{stats['agents']} agents · {stats['verified_facts']}/{stats['facts']} facts verified")
+        quoted = stats.get("quoted")
+        level = f"{stats['level']} level" + (f" (quoted {quoted})" if quoted and quoted != stats["level"] else "")
+        kind = {"draft": " · early draft, final writer was late", "cards": " · raw findings, no brief written"}
+        foot = (f"\n\n— T-Minus: delivered {stats['t_minus']:.0f}s before the deadline · {level} · "
+                f"{stats['agents']} agents ({stats['dropped']} dropped) · "
+                f"{stats['verified_facts']}/{stats['facts']} facts verified{kind.get(stats.get('kind'), '')}")
         return await tools.telegram(md + foot)

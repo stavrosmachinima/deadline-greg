@@ -29,7 +29,9 @@ GEMINI = {"fast": "gemini-3.8-flash", "strong": "gemini-4-carbon"}
 TIER = {"plan": "strong", "lead": "strong", "synth": "strong", "critique": "strong", "revise": "strong",
         "extract": "fast", "verify": "fast", "draft": "fast"}
 EFFORT = {"synth": "medium"}  # everything else "low": time is the product
-RACE = {"plan", "lead", "synth"}  # single points of failure: both providers at once, first valid wins
+# both providers at once, first valid wins. Failover alone only covers fast errors: a slow primary ate the whole
+# timeout. Tokens are not the constraint, time is.
+RACE = set(TIER)  # every role
 
 KEYS = {"anthropic": os.getenv("ANTHROPIC_API_KEY"), "gemini": os.getenv("GEMINI_API_KEY")}
 PROVIDERS = [p for p in ("anthropic", "gemini") if KEYS[p]]

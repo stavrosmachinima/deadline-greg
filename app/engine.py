@@ -42,15 +42,18 @@ def cards_md(task, facts):
     return "\n".join(lines)
 
 
-def level_reached(st):
-    if st["rounds"] >= 3 and st["verified"] and st["reviewed"]:
+def level_reached(rounds, verified_facts, revised):
+    """From outcomes, not from which stages started: a cut round with no facts, a verify pass that confirmed
+    nothing or a review that produced no revision does not count."""
+    if rounds >= 3 and verified_facts and revised:
         return "deep"
-    if st["rounds"] >= 2 and st["verified"]:
+    if rounds >= 2 and verified_facts:
         return "standard"
     return "quick"
 
 
-async def run(task, questions, deadline_s, tools, cal, cap, emit):
+async def run(task, questions, deadline_s, tools, cal, cap, emit, level=None):
+    """level: the quoted level to stop at (deliver early). None: deepest that fits (calendar, best effort)."""
     loop = asyncio.get_running_loop()
     t0 = loop.time()
     end = t0 + deadline_s
@@ -62,13 +65,14 @@ async def run(task, questions, deadline_s, tools, cal, cap, emit):
     def ev(type, **d):
         emit(type, t=round(loop.time() - t0, 3), **d)
 
-    st = dict(rounds=0, verified=False, synthesized=False, reviewed=False, exhausted=False)
+    st = dict(rounds=0, verified=False, synthesized=False, reviewed=False, exhausted=False,
+              saturated=False, lead_failed=False, rounds_ok=0)
     facts, briefs, draft = [], {}, {}
     sem = asyncio.Semaphore(cap)
     ids = itertools.count()
     counts = {"agents": 0, "dropped": 0}
     bg = set()
-    ev("run_started", deadline_s=deadline_s, questions=questions, cap=cap)
+    ev("run_started", deadline_s=deadline_s, questions=questions, cap=cap, level=level)
 
     def cut_at(stage, est):
         """Stage deadline: the backward gate, or the straggler cutoff if earlier."""
@@ -112,7 +116,7 @@ async def run(task, questions, deadline_s, tools, cal, cap, emit):
             draft.update(version=version, md=md)
             ev("draft_ready", version=version, md=md)
 
-    while (stage := next_stage(rem(), st, n_q, cal, cap, deadline_s)) != "deliver":
+    while (stage := next_stage(rem(), st, n_q, cal, cap, deadline_s, level or "deep")) != "deliver":
         ev("stage_decision", stage=stage, remaining=round(rem(), 2))
         ts, label = loop.time(), stage
         if stage == "round":
@@ -124,14 +128,20 @@ async def run(task, questions, deadline_s, tools, cal, cap, emit):
             qs = questions
             if st["rounds"]:
                 qs = await _bounded(tools.lead(task, facts), min(until, loop.time() + STRAGGLER * cal["lead"] * SAFETY) - loop.time())
-                if not qs:
+                if qs is None and not st["lead_failed"]:
+                    st["lead_failed"] = True  # timeout or both providers failed: retry once if it still fits
+                    continue
+                if not qs:  # [] = lead found no gaps (saturated); second failure = give up on rounds
                     st["exhausted"] = True
+                    st["saturated"] = qs == []
                     continue
                 qs = qs[:n_q]
                 ev("lead", questions=qs)
             counts["agents"] += len(qs)
+            n_before = len(facts)
             cut = await wait_all([agent(next(ids), st["rounds"] + 1, q) for q in qs], until, f"round{st['rounds'] + 1}")
             st["rounds"] += 1
+            st["rounds_ok"] += len(facts) > n_before
             t = asyncio.create_task(make_draft(st["rounds"], list(facts)))
             bg.add(t)
         elif stage == "verify":
@@ -196,10 +206,14 @@ async def run(task, questions, deadline_s, tools, cal, cap, emit):
     else:
         kind, md = "cards", cards_md(task, facts)
     t_minus = rem()
-    stats = dict(level=level_reached(st), rounds=st["rounds"], verified=st["verified"],
+    vf = sum(1 for f in facts if f.get("verified"))
+    # lead saw no gaps left: the rounds it skipped had nothing to research, so they don't lower the level
+    rounds = 3 if st["saturated"] and st["rounds_ok"] else st["rounds_ok"]
+    stats = dict(level=level_reached(rounds, vf, "revised" in briefs), quoted=level, kind=kind,
+                 rounds=st["rounds"], verified=st["verified"],
                  reviewed=st["reviewed"] and "revised" in briefs, agents=counts["agents"],
                  dropped=counts["dropped"], facts=len(facts),
-                 verified_facts=sum(1 for f in facts if f.get("verified")),
+                 verified_facts=vf, saturated=st["saturated"],
                  used_s=round(deadline_s - t_minus, 1), t_minus=round(t_minus, 1))
     ev("delivered", kind=kind, md=md, t_minus=round(t_minus, 2), stats=stats)
     ok = await _bounded(tools.phone(md, stats), rem())

@@ -1,0 +1,808 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-14T21:51:07+00:00",
+  "title": "Design System: T-Minus",
+  "extensions": {
+    "colorMeta": {
+      "system-blue": {
+        "role": "primary",
+        "displayName": "System Blue",
+        "canonical": "#0071E3",
+        "cssVar": "--accent",
+        "oklch": "oklch(56.3% 0.193 256)",
+        "purpose": "Links, caret, focus, selection.",
+        "tonalRamp": [
+          "#07005A",
+          "#00057F",
+          "#0036A4",
+          "#005BCB",
+          "#1D7FF2",
+          "#48A4FF",
+          "#6DCAFF",
+          "#93F1FF"
+        ]
+      },
+      "capsule-black": {
+        "role": "primary",
+        "displayName": "Capsule Black",
+        "canonical": "#1D1D1F",
+        "cssVar": "--pri",
+        "oklch": "oklch(23.2% 0.004 286)",
+        "purpose": "Primary buttons and recommended option.",
+        "tonalRamp": [
+          "#0B0B0D",
+          "#252527",
+          "#424244",
+          "#616163",
+          "#828284",
+          "#A5A5A7",
+          "#C9C9CB",
+          "#EEEEF1"
+        ]
+      },
+      "capsule-black-hover": {
+        "role": "primary",
+        "displayName": "Capsule Black Hover",
+        "canonical": "#3A3A3F",
+        "cssVar": "--pri-hover",
+        "oklch": "oklch(35.0% 0.009 286)",
+        "purpose": "Primary hover.",
+        "tonalRamp": [
+          "#0B0B0F",
+          "#252429",
+          "#414146",
+          "#616166",
+          "#828287",
+          "#A4A4AA",
+          "#C8C8CF",
+          "#EEEEF4"
+        ]
+      },
+      "capsule-ink": {
+        "role": "primary",
+        "displayName": "Capsule Ink",
+        "canonical": "#FFFFFF",
+        "cssVar": "--pri-ink",
+        "oklch": "oklch(100.0% 0.000 90)",
+        "purpose": "Ink on capsule black.",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#A5A5A5",
+          "#C9C9C9",
+          "#EEEEEE"
+        ]
+      },
+      "ember": {
+        "role": "secondary",
+        "displayName": "Ember",
+        "canonical": "#F2601E",
+        "cssVar": "--ember",
+        "oklch": "oklch(66.9% 0.193 41)",
+        "purpose": "Working agents only.",
+        "tonalRamp": [
+          "#3D0000",
+          "#640000",
+          "#8C0000",
+          "#B31F00",
+          "#DC4B00",
+          "#FF7134",
+          "#FF975D",
+          "#FFBD83"
+        ]
+      },
+      "glow-blue": {
+        "role": "tertiary",
+        "displayName": "Intelligence Blue",
+        "canonical": "#0A84FF",
+        "cssVar": "--g1",
+        "oklch": "oklch(62.4% 0.206 255)",
+        "purpose": "Gradient stop 1, live only.",
+        "tonalRamp": [
+          "#08005D",
+          "#000182",
+          "#0035A8",
+          "#005ACE",
+          "#097FF6",
+          "#3FA4FF",
+          "#67CAFF",
+          "#8DF1FF"
+        ]
+      },
+      "glow-purple": {
+        "role": "tertiary",
+        "displayName": "Intelligence Purple",
+        "canonical": "#9B5CF6",
+        "cssVar": "--g2",
+        "oklch": "oklch(62.1% 0.220 299)",
+        "purpose": "Gradient stop 2; Replay pill; spark icon.",
+        "tonalRamp": [
+          "#1F0051",
+          "#380075",
+          "#54059A",
+          "#7338C0",
+          "#945EE7",
+          "#B782FF",
+          "#DBA8FF",
+          "#FFCDFF"
+        ]
+      },
+      "glow-pink": {
+        "role": "tertiary",
+        "displayName": "Intelligence Pink",
+        "canonical": "#FF375F",
+        "cssVar": "--g3",
+        "oklch": "oklch(65.8% 0.232 16)",
+        "purpose": "Gradient stop 3, live only.",
+        "tonalRamp": [
+          "#3E0000",
+          "#660000",
+          "#8E0019",
+          "#B70038",
+          "#E03B58",
+          "#FF6479",
+          "#FF8A9C",
+          "#FFB0C0"
+        ]
+      },
+      "glow-orange": {
+        "role": "tertiary",
+        "displayName": "Intelligence Orange",
+        "canonical": "#FF9F0A",
+        "cssVar": "--g4",
+        "oklch": "oklch(78.2% 0.171 67)",
+        "purpose": "Gradient stop 4, live only.",
+        "tonalRamp": [
+          "#300000",
+          "#540000",
+          "#782000",
+          "#9D4500",
+          "#C36800",
+          "#EA8C00",
+          "#FFB031",
+          "#FFD660"
+        ]
+      },
+      "state-green": {
+        "role": "state",
+        "displayName": "System Green",
+        "canonical": "#2DBE55",
+        "cssVar": "--ok",
+        "oklch": "oklch(70.5% 0.189 148)",
+        "purpose": "Done / on time fills.",
+        "tonalRamp": [
+          "#001800",
+          "#003800",
+          "#005900",
+          "#007B06",
+          "#009F36",
+          "#35C35A",
+          "#63E97E",
+          "#8BFFA3"
+        ]
+      },
+      "state-green-text": {
+        "role": "state",
+        "displayName": "Green Text",
+        "canonical": "#1D7A37",
+        "cssVar": "--ok-t",
+        "oklch": "oklch(51.1% 0.132 148)",
+        "purpose": "Green type.",
+        "tonalRamp": [
+          "#001600",
+          "#003400",
+          "#00530F",
+          "#157532",
+          "#409753",
+          "#65BC75",
+          "#8AE198",
+          "#AFFFBC"
+        ]
+      },
+      "state-red": {
+        "role": "state",
+        "displayName": "System Red",
+        "canonical": "#FF3B30",
+        "cssVar": "--bad",
+        "oklch": "oklch(65.4% 0.232 29)",
+        "purpose": "Failed / late fills.",
+        "tonalRamp": [
+          "#3F0000",
+          "#670000",
+          "#8F0000",
+          "#B80407",
+          "#E14034",
+          "#FF6857",
+          "#FF8E7B",
+          "#FFB49F"
+        ]
+      },
+      "state-red-text": {
+        "role": "state",
+        "displayName": "Red Text",
+        "canonical": "#C4170C",
+        "cssVar": "--bad-t",
+        "oklch": "oklch(52.3% 0.204 30)",
+        "purpose": "Red type.",
+        "tonalRamp": [
+          "#3F0000",
+          "#670000",
+          "#8F0000",
+          "#B80600",
+          "#E14030",
+          "#FF6855",
+          "#FF8E78",
+          "#FFB59D"
+        ]
+      },
+      "state-orange": {
+        "role": "state",
+        "displayName": "System Orange",
+        "canonical": "#FF9500",
+        "cssVar": "--warn",
+        "oklch": "oklch(76.5% 0.175 63)",
+        "purpose": "Simulated / unverified fills.",
+        "tonalRamp": [
+          "#330000",
+          "#580000",
+          "#7D1800",
+          "#A23F00",
+          "#C86300",
+          "#F08700",
+          "#FFAC35",
+          "#FFD263"
+        ]
+      },
+      "state-orange-text": {
+        "role": "state",
+        "displayName": "Orange Text",
+        "canonical": "#A84B00",
+        "cssVar": "--warn-t",
+        "oklch": "oklch(52.4% 0.141 49)",
+        "purpose": "Orange type.",
+        "tonalRamp": [
+          "#300000",
+          "#540000",
+          "#781E00",
+          "#9E4100",
+          "#C46429",
+          "#EB874F",
+          "#FFAC73",
+          "#FFD198"
+        ]
+      },
+      "haze-ground": {
+        "role": "neutral",
+        "displayName": "Haze Ground",
+        "canonical": "#E9EDF3",
+        "cssVar": "--ground",
+        "oklch": "oklch(94.5% 0.009 258)",
+        "purpose": "Page ground under grain.",
+        "tonalRamp": [
+          "#090B0F",
+          "#22252A",
+          "#3F4247",
+          "#5E6167",
+          "#7F8388",
+          "#A2A5AB",
+          "#C5C9CF",
+          "#EBEFF5"
+        ]
+      },
+      "haze-light": {
+        "role": "neutral",
+        "displayName": "Haze Light",
+        "canonical": "#F8FAFD",
+        "cssVar": "--haze1",
+        "oklch": "oklch(98.4% 0.005 258)",
+        "purpose": "Top-left haze.",
+        "tonalRamp": [
+          "#0A0B0D",
+          "#242527",
+          "#404244",
+          "#606164",
+          "#818285",
+          "#A3A5A8",
+          "#C7C9CC",
+          "#EDEFF1"
+        ]
+      },
+      "haze-shade": {
+        "role": "neutral",
+        "displayName": "Haze Shade",
+        "canonical": "#CDD6E4",
+        "cssVar": "--haze2",
+        "oklch": "oklch(87.3% 0.022 259)",
+        "purpose": "Bottom-right haze.",
+        "tonalRamp": [
+          "#060B14",
+          "#1F2530",
+          "#3B424E",
+          "#5A626E",
+          "#7B8390",
+          "#9DA6B3",
+          "#C1CAD8",
+          "#E6EFFD"
+        ]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Paper",
+        "canonical": "#FFFFFF",
+        "cssVar": "--paper",
+        "oklch": "oklch(100.0% 0.000 90)",
+        "purpose": "Live Activity and brief.",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#A5A5A5",
+          "#C9C9C9",
+          "#EEEEEE"
+        ]
+      },
+      "material": {
+        "role": "neutral",
+        "displayName": "Material",
+        "canonical": "rgba(255,255,255,.62)",
+        "cssVar": "--mat",
+        "oklch": "oklch(100.0% 0.000 90)",
+        "purpose": "rgba(255,255,255,.62); sidebar, with blur.",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#A5A5A5",
+          "#C9C9C9",
+          "#EEEEEE"
+        ]
+      },
+      "material-strong": {
+        "role": "neutral",
+        "displayName": "Material Strong",
+        "canonical": "rgba(255,255,255,.84)",
+        "cssVar": "--mat-strong",
+        "oklch": "oklch(100.0% 0.000 90)",
+        "purpose": "rgba(255,255,255,.84); panels, capsule, fields.",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#A5A5A5",
+          "#C9C9C9",
+          "#EEEEEE"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Graphite Ink",
+        "canonical": "#1D1D1F",
+        "cssVar": "--ink",
+        "oklch": "oklch(23.2% 0.004 286)",
+        "purpose": "Primary text.",
+        "tonalRamp": [
+          "#0B0B0D",
+          "#252527",
+          "#424244",
+          "#616163",
+          "#828284",
+          "#A5A5A7",
+          "#C9C9CB",
+          "#EEEEF1"
+        ]
+      },
+      "ink-secondary": {
+        "role": "neutral",
+        "displayName": "Secondary Ink",
+        "canonical": "#48484D",
+        "cssVar": "--ink2",
+        "oklch": "oklch(40.3% 0.008 286)",
+        "purpose": "Supporting text.",
+        "tonalRamp": [
+          "#0B0B0F",
+          "#252529",
+          "#414146",
+          "#616166",
+          "#828287",
+          "#A4A4AA",
+          "#C8C8CE",
+          "#EEEEF4"
+        ]
+      },
+      "ink-tertiary": {
+        "role": "neutral",
+        "displayName": "Tertiary Ink",
+        "canonical": "#626268",
+        "cssVar": "--ink3",
+        "oklch": "oklch(49.8% 0.009 286)",
+        "purpose": "Metadata, placeholders, idle stages.",
+        "tonalRamp": [
+          "#0B0B0F",
+          "#24242A",
+          "#414147",
+          "#606066",
+          "#828288",
+          "#A4A4AB",
+          "#C8C8CF",
+          "#EEEEF5"
+        ]
+      },
+      "hairline": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "rgba(20,24,36,.08)",
+        "cssVar": "--sep",
+        "oklch": "oklch(21.1% 0.025 270)",
+        "purpose": "rgba(20,24,36,.08); borders, dividers.",
+        "tonalRamp": [
+          "#070B16",
+          "#202531",
+          "#3D424F",
+          "#5C6170",
+          "#7C8292",
+          "#9FA5B5",
+          "#C3C9DA",
+          "#E8EEFF"
+        ]
+      },
+      "hairline-strong": {
+        "role": "neutral",
+        "displayName": "Hairline Strong",
+        "canonical": "rgba(20,24,36,.16)",
+        "cssVar": "--sep-strong",
+        "oklch": "oklch(21.1% 0.025 270)",
+        "purpose": "rgba(20,24,36,.16); scrollbars.",
+        "tonalRamp": [
+          "#070B16",
+          "#202531",
+          "#3D424F",
+          "#5C6170",
+          "#7C8292",
+          "#9FA5B5",
+          "#C3C9DA",
+          "#E8EEFF"
+        ]
+      },
+      "fill": {
+        "role": "neutral",
+        "displayName": "System Fill",
+        "canonical": "rgba(118,118,128,.12)",
+        "cssVar": "--fill",
+        "oklch": "oklch(56.9% 0.015 286)",
+        "purpose": "rgba(118,118,128,.12); secondary buttons, rows, chips.",
+        "tonalRamp": [
+          "#0A0A11",
+          "#24242C",
+          "#41414A",
+          "#60606A",
+          "#81818B",
+          "#A4A4AE",
+          "#C8C8D3",
+          "#EDEDF9"
+        ]
+      },
+      "fill-hover": {
+        "role": "neutral",
+        "displayName": "System Fill Hover",
+        "canonical": "rgba(118,118,128,.2)",
+        "cssVar": "--fill-hover",
+        "oklch": "oklch(56.9% 0.015 286)",
+        "purpose": "rgba(118,118,128,.2); hover.",
+        "tonalRamp": [
+          "#0A0A11",
+          "#24242C",
+          "#41414A",
+          "#60606A",
+          "#81818B",
+          "#A4A4AE",
+          "#C8C8D3",
+          "#EDEDF9"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Countdown",
+        "purpose": "The Live Activity countdown only. Amber then red near and past zero."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "The single input-state question, centered and balanced."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "The quote verdict."
+      },
+      "figure": {
+        "displayName": "Figure",
+        "purpose": "Durations in quote options (2.1rem/330) and the on-time record (2.6rem/300)."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Interface copy. Root is 16px, 18px in stage mode."
+      },
+      "document": {
+        "displayName": "Document",
+        "purpose": "The live brief, max 72ch; h1 1.65rem/600, h2 1.15rem/620, h3 1rem/620."
+      },
+      "label": {
+        "displayName": "Mono Tag",
+        "purpose": "Section headings with a 7px square marker; swarm round labels; SIM keys at 0.66rem."
+      }
+    },
+    "shadows": [
+      {
+        "name": "rim",
+        "value": "inset 0 1px 0 rgba(255,255,255,.95), inset 0 0 0 1px rgba(255,255,255,.45)",
+        "purpose": "Liquid Glass specular edge; appended to resting and raised."
+      },
+      {
+        "name": "resting",
+        "value": "0 1px 2px rgba(20,24,36,.05), 0 10px 30px -6px rgba(31,41,64,.14), var(--rim)",
+        "purpose": "Panels and the quote card."
+      },
+      {
+        "name": "raised",
+        "value": "0 2px 4px rgba(20,24,36,.05), 0 24px 60px -12px rgba(31,41,64,.22), var(--rim)",
+        "purpose": "Task capsule, Live Activity, notification banner."
+      },
+      {
+        "name": "idle-aurora",
+        "value": "conic Intelligence gradient ellipse, blur(56px), opacity .32 (.7 while checking), rotating 12s (2.5s while checking)",
+        "purpose": "Glow behind the task capsule on the input screen."
+      },
+      {
+        "name": "dot-grid",
+        "value": "radial-gradient 1px dots, 24px grid, rgba(20,24,36,.16), radially masked",
+        "purpose": "Ground texture fading out from the stage centre."
+      },
+      {
+        "name": "focus-halo",
+        "value": "0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent)",
+        "purpose": "Field focus, with a 60% blue border."
+      },
+      {
+        "name": "live-ring",
+        "value": "conic-gradient(from var(--ang), var(--g1), var(--g2), var(--g3), var(--g4), var(--g1)) at inset -2px, plus a blur(26px) copy at inset -4px and .6 opacity",
+        "purpose": "Live Activity edge glow while the agent works; rotates every 4s."
+      },
+      {
+        "name": "screen-edge-glow",
+        "value": "conic-gradient(from 210deg, var(--g1), var(--g2), var(--g3), var(--g4), var(--g1)) masked to a 22px viewport frame, opacity .5",
+        "purpose": "Whole-window Intelligence glow while live; breathes every 3.2s."
+      },
+      {
+        "name": "material",
+        "value": "backdrop-filter: blur(30px) saturate(1.6)",
+        "purpose": "Every translucent surface; 1.8 saturation on the notification."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease",
+        "value": "cubic-bezier(.2,.8,.2,1)",
+        "purpose": "Default easing for every transition and entrance."
+      },
+      {
+        "name": "press",
+        "value": "transform: scale(.97) over .15s",
+        "purpose": "Button press; options use .99."
+      },
+      {
+        "name": "rise",
+        "value": "from opacity 0, translateY(12px), blur(6px); .5s",
+        "purpose": "Quote card and done bar entrance."
+      },
+      {
+        "name": "hero-morph",
+        "value": "view-transition-name: hero; .55s",
+        "purpose": "Task capsule morphs into the Live Activity."
+      },
+      {
+        "name": "breathe",
+        "value": "opacity 1 to .45, alternate; .9s cells, 3.2s screen edge",
+        "purpose": "Working agents and the live screen glow."
+      },
+      {
+        "name": "ring-rotate",
+        "value": "@property --ang 0 to 360deg, 4s linear",
+        "purpose": "Live Activity gradient ring."
+      },
+      {
+        "name": "swap",
+        "value": "from opacity .35, blur(3px); .6s",
+        "purpose": "Brief revision swap."
+      },
+      {
+        "name": "sweep",
+        "value": "blue-purple-pink band (12-16%) travels top to bottom over the brief panel; 1.2s",
+        "purpose": "Brief is being rewritten; runs with swap on every revision."
+      },
+      {
+        "name": "digit",
+        "value": "from opacity 0, blur(10px), translateY(-.1em); .5s, changed digits only",
+        "purpose": "Countdown ticks."
+      },
+      {
+        "name": "pop",
+        "value": "from opacity 0, scale(.3); .45s",
+        "purpose": "A new agent cell joins the swarm."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "all animations and transitions off",
+        "purpose": "prefers-reduced-motion: reduce."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "single-column-run",
+        "value": "1000px",
+        "purpose": "Agents and brief stack."
+      },
+      {
+        "name": "mobile",
+        "value": "860px",
+        "purpose": "Sidebar moves below content, capsule wraps, gutters 16px."
+      },
+      {
+        "name": "stage-mode",
+        "value": "html:has(#app.noside) { font-size: 18px }",
+        "purpose": "Sidebar hidden: whole UI scales up for the projector."
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Black capsule for the one forward action: Check time, Start, New task.",
+      "html": "<button class=\"ds-btn ds-btn-pri\">Check time</button>",
+      "css": ".ds-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 20px;border-radius:999px;border:0;font:560 .98rem/1 var(--sans);letter-spacing:-.005em;cursor:pointer;transition:background .2s,transform .15s var(--ease)} .ds-btn-pri{background:var(--pri);color:var(--pri-ink)} .ds-btn-pri:hover{background:var(--pri-hover)} .ds-btn:active{transform:scale(.97)} .ds-btn:focus-visible{outline:3px solid color-mix(in srgb,var(--accent) 55%,transparent);outline-offset:2px}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Gray system-fill capsule for alternatives.",
+      "html": "<button class=\"ds-btn-sec\">Pick a depth</button>",
+      "css": ".ds-btn-sec{display:inline-flex;align-items:center;height:44px;padding:0 20px;border-radius:999px;border:0;font:560 .98rem/1 var(--sans);background:var(--fill);color:var(--ink);cursor:pointer;transition:background .2s,transform .15s var(--ease)} .ds-btn-sec:hover{background:var(--fill-hover)} .ds-btn-sec:active{transform:scale(.97)} .ds-btn-sec:focus-visible{outline:3px solid color-mix(in srgb,var(--accent) 55%,transparent);outline-offset:2px}"
+    },
+    {
+      "name": "Task Capsule",
+      "kind": "input",
+      "refersTo": "field",
+      "description": "Spotlight-style bar: spark icon, task input, minutes well, primary button.",
+      "html": "<form class=\"ds-ask\"><svg class=\"ds-i\" viewBox=\"0 0 24 24\"><path d=\"M11 3.5l1.7 4.6a3 3 0 0 0 1.7 1.7L19 11.5l-4.6 1.7a3 3 0 0 0-1.7 1.7L11 19.5l-1.7-4.6a3 3 0 0 0-1.7-1.7L3 11.5l4.6-1.7a3 3 0 0 0 1.7-1.7z\"/><path d=\"M19 2.5v3M17.5 4h3\"/></svg><input class=\"ds-task\" placeholder=\"Brief me on Mistral AI before my call\"><label class=\"ds-mins\"><input value=\"2\"><span>min</span></label><button type=\"button\" class=\"ds-go\">Check time</button></form>",
+      "css": ".ds-ask{display:flex;align-items:center;gap:10px;padding:8px 8px 8px 20px;border-radius:26px;background:var(--mat-strong);border:1px solid var(--sep);box-shadow:var(--shadow-lg);backdrop-filter:blur(30px) saturate(1.6);transition:box-shadow .25s,border-color .25s} .ds-ask:focus-within{border-color:color-mix(in srgb,var(--accent) 45%,transparent);box-shadow:var(--shadow-lg),0 0 0 4px color-mix(in srgb,var(--accent) 16%,transparent)} .ds-i{width:1.4rem;height:1.4rem;fill:none;stroke:var(--g2);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none} .ds-task{flex:1;min-width:0;height:48px;border:0;background:transparent;color:var(--ink);font:400 1.22rem/1.4 var(--sans);letter-spacing:-.01em;outline:none} .ds-mins{display:flex;align-items:baseline;gap:4px;height:48px;padding:0 14px;border-radius:16px;background:var(--fill)} .ds-mins input{width:2.6ch;border:0;background:transparent;color:var(--ink);font:500 1.22rem/48px var(--sans);text-align:right;font-variant-numeric:tabular-nums;outline:none} .ds-mins span{color:var(--ink3);font-size:.95rem} .ds-go{height:48px;padding:0 20px;border-radius:999px;border:0;background:var(--pri);color:var(--pri-ink);font:560 .98rem/1 var(--sans);cursor:pointer} .ds-go:hover{background:var(--pri-hover)}"
+    },
+    {
+      "name": "Section Tag",
+      "kind": "nav",
+      "refersTo": "label",
+      "description": "Mono section heading with a 7px square marker; the heading itself, never a kicker.",
+      "html": "<h2 class=\"ds-tag\">History</h2>",
+      "css": ".ds-tag{display:inline-flex;align-items:center;gap:8px;margin:0;font:500 .82rem/1 var(--mono);letter-spacing:.02em;color:var(--ink2)} .ds-tag::before{content:\"\";width:7px;height:7px;background:currentColor}"
+    },
+    {
+      "name": "Status Pills",
+      "kind": "chip",
+      "refersTo": "pill-simulated",
+      "description": "Tinted-wash honesty labels and gray fact chips.",
+      "html": "<span class=\"ds-pill ds-sim\">Simulated tools \u00b7 not real research</span> <span class=\"ds-pill ds-replay\">Replay of a recorded run</span> <span class=\"ds-chip\">11 agents, 2 cut</span>",
+      "css": ".ds-pill{display:inline-flex;align-items:center;height:28px;padding:0 12px;border-radius:999px;font:600 .82rem/1 var(--sans);white-space:nowrap} .ds-sim{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn-t)} .ds-replay{background:color-mix(in srgb,var(--g2) 16%,transparent);color:color-mix(in srgb,var(--g2) 70%,var(--ink))} .ds-chip{display:inline-flex;align-items:center;height:30px;padding:0 12px;border-radius:999px;background:var(--fill);color:var(--ink2);font:400 .88rem/1 var(--sans);font-variant-numeric:tabular-nums}"
+    },
+    {
+      "name": "Panel",
+      "kind": "card",
+      "refersTo": "panel",
+      "description": "Translucent material panel with hairline, resting shadow and blur.",
+      "html": "<section class=\"ds-panel\"><h2 class=\"ds-ptag\">Agents</h2><p>11 agents \u00b7 0 working \u00b7 9 done \u00b7 2 failed</p></section>",
+      "css": ".ds-panel{padding:18px 20px 20px;border-radius:24px;background:var(--mat-strong);border:1px solid var(--sep);box-shadow:var(--shadow);backdrop-filter:blur(30px) saturate(1.6);color:var(--ink)} .ds-panel p{margin:12px 0 0;color:var(--ink3);font-variant-numeric:tabular-nums} .ds-ptag{display:inline-flex;align-items:center;gap:8px;margin:0;font:500 .82rem/1 var(--mono);color:var(--ink2)} .ds-ptag::before{content:\"\";width:7px;height:7px;background:currentColor}"
+    },
+    {
+      "name": "Live Activity",
+      "kind": "custom",
+      "refersTo": "live-activity",
+      "description": "Paper card with the countdown, time track and a rotating Intelligence ring while live.",
+      "html": "<div class=\"ds-act\"><div class=\"ds-act-in\"><div class=\"ds-cd\">00:47</div><div class=\"ds-tl\"><i style=\"left:0;width:18%\"></i><i class=\"ds-live\" style=\"left:18.5%;width:5%\"></i><i class=\"ds-ghost\" style=\"left:18.5%;width:30%\"></i></div><div class=\"ds-ends\"><span>Start</span><span>1:00 \u00b7 deadline</span></div></div></div>",
+      "css": "@property --ang{syntax:\"<angle>\";inherits:false;initial-value:0deg} .ds-act{position:relative;border-radius:32px;isolation:isolate} .ds-act::before,.ds-act::after{content:\"\";position:absolute;inset:-2px;border-radius:inherit;z-index:-1;background:conic-gradient(from var(--ang),var(--g1),var(--g2),var(--g3),var(--g4),var(--g1));animation:ds-ang 4s linear infinite} .ds-act::after{inset:-4px;filter:blur(26px);opacity:.6} .ds-act-in{padding:20px 30px 24px;border-radius:inherit;background:var(--paper);box-shadow:var(--shadow-lg);color:var(--ink)} .ds-cd{text-align:center;font:300 6rem/.92 var(--sans);letter-spacing:-.04em;font-variant-numeric:tabular-nums} .ds-tl{position:relative;height:10px;margin-top:18px;border-radius:999px;background:var(--fill)} .ds-tl i{position:absolute;top:2px;bottom:2px;border-radius:999px;background:color-mix(in srgb,var(--ink) 55%,transparent)} .ds-tl i.ds-live{background:linear-gradient(90deg,var(--g1),var(--g2),var(--g3))} .ds-tl i.ds-ghost{background:none;border:1px dashed color-mix(in srgb,var(--ink) 35%,transparent)} .ds-ends{display:flex;justify-content:space-between;margin-top:8px;font:600 1rem/1 var(--sans);font-variant-numeric:tabular-nums;color:var(--ink2)} @keyframes ds-ang{to{--ang:360deg}} @media (prefers-reduced-motion:reduce){.ds-act::before,.ds-act::after{animation:none}}"
+    },
+    {
+      "name": "Agent Swarm Legend",
+      "kind": "custom",
+      "refersTo": "panel",
+      "description": "State by shape and fill: hollow square queued, ember circle working, green square done, red diamond failed, dashed cut, orange dot unverified.",
+      "html": "<div class=\"ds-sw\"><span><i class=\"ds-c\"></i>Queued</span><span><i class=\"ds-c run\"></i>Working</span><span><i class=\"ds-c ok\"></i>Done</span><span><i class=\"ds-c bad\"></i>Failed</span><span><i class=\"ds-c cut\"></i>Cut</span><span><i class=\"ds-c unv\"></i>Unverified</span></div>",
+      "css": ".ds-sw{display:flex;flex-wrap:wrap;gap:6px 14px;font:400 .9rem/1.4 var(--sans);color:var(--ink3)} .ds-sw span{display:inline-flex;align-items:center;gap:6px} .ds-c{width:16px;height:16px;border-radius:4px;border:1.5px solid color-mix(in srgb,var(--ink) 30%,transparent)} .ds-c.run{border-radius:50%;background:var(--ember);border-color:var(--ember);animation:ds-br .9s ease-in-out infinite alternate} .ds-c.ok{background:var(--ok);border-color:var(--ok)} .ds-c.bad{background:var(--bad);border-color:var(--bad);transform:rotate(45deg) scale(.78)} .ds-c.cut{border-style:dashed;opacity:.4} .ds-c.unv{border-color:var(--warn);background:radial-gradient(circle,var(--warn) 0 3px,transparent 3.5px)} @keyframes ds-br{to{opacity:.45}}"
+    },
+    {
+      "name": "Quote Option",
+      "kind": "button",
+      "refersTo": "option-recommended",
+      "description": "Duration choice row; the recommended one inverts to capsule black.",
+      "html": "<button class=\"ds-opt\"><span class=\"ds-ot\">6:30</span><span class=\"ds-ol\"><b>Recommended</b>Standard depth, verified</span><span class=\"ds-og\">&#8594;</span></button>",
+      "css": ".ds-opt{display:grid;grid-template-columns:7.5rem minmax(0,1fr) auto;align-items:center;gap:16px;width:100%;padding:14px 16px 14px 22px;border:0;border-radius:18px;text-align:left;background:var(--pri);color:var(--pri-ink);cursor:pointer;transition:background .2s,transform .15s var(--ease)} .ds-opt:hover{background:var(--pri-hover)} .ds-opt:active{transform:scale(.99)} .ds-opt:focus-visible{outline:3px solid color-mix(in srgb,var(--accent) 55%,transparent);outline-offset:2px} .ds-ot{font:330 2.1rem/1 var(--sans);letter-spacing:-.04em;font-variant-numeric:tabular-nums} .ds-ol{display:grid;gap:2px;font-size:.95rem;opacity:.82} .ds-ol b{font-weight:600;font-size:1.02rem} .ds-og{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:color-mix(in srgb,var(--pri-ink) 16%,transparent)}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Live Activity",
+    "overview": "T-Minus reads as a native macOS Tahoe app, not a web dashboard. One screen, one object: a task capsule that becomes a Live Activity card whose countdown is the largest thing on screen. Everything else (stage track, agent swarm, the brief writing itself) hangs off that clock. Time is the interface; the rest is supporting evidence.\n\nThe ground is a grainy blue-grey haze with a soft diagonal light band, layered under translucent macOS materials (30px blur, 1.6 saturation) and a few opaque paper cards for the things that matter most: the Live Activity and the brief. Display type is light-weight and tight-tracked; data and section tags speak in mono. System blue is the only UI accent, and the four-color Intelligence gradient appears only while the agent is actually working. Light only: it projects well and is the Apple look the user chose (2026-11-14).\n\nThe system is built to be read from 5 to 15 m on a washed-out projector, so state is always carried by shape and fill as well as hue, figures are tabular, and stage mode scales the whole interface up.",
+    "keyCharacteristics": [
+      "One dominant tabular countdown, 15.5vw, weight 300.",
+      "Translucent sidebar and panels over a grainy haze; opaque paper for the Live Activity and brief.",
+      "Black capsule primary buttons, gray-fill secondary, everything fully rounded or continuously curved (10-32px).",
+      "Intelligence gradient glow only while live: screen edge, Live Activity ring, active stage marker, live track segment, orb.",
+      "Agent and stage state readable in grayscale: circle, square, diamond, dashed, struck through."
+    ],
+    "rules": [
+      {
+        "name": "The One Accent Rule",
+        "body": "System blue is the only UI accent. Green, red and orange mean state, never decoration.",
+        "section": "colors"
+      },
+      {
+        "name": "The Live-Only Glow Rule",
+        "body": "The Intelligence gradient appears only while the agent is working (or as the orb, the agent's avatar). Idle and done screens are calm graphite.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tinted-Wash Rule",
+        "body": "Status pills and icon tiles are a 16-18% `color-mix` of the state color over transparent, with the `-text` variant as ink. No solid colored pills.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tracking Floor Rule",
+        "body": "Negative tracking scales with size and stops at -0.04em: -0.04em only at 2rem and up, -0.02 to -0.035em on 1.15-2rem headings, at most -0.01em at UI sizes. Body is untracked.",
+        "section": "typography"
+      },
+      {
+        "name": "The Tabular Figures Rule",
+        "body": "Every time, count, or estimate uses `font-variant-numeric: tabular-nums`, so the countdown never jitters.",
+        "section": "typography"
+      },
+      {
+        "name": "The Mono-For-Data Rule",
+        "body": "Mono is for section tags, round labels and short codes only. Never for headlines or running copy.",
+        "section": "typography"
+      },
+      {
+        "name": "The Material Rule",
+        "body": "Anything translucent gets `backdrop-filter: blur(30px) saturate(1.6)` (1.8 on the notification). Translucency without blur is not allowed.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Paper-For-What-Matters Rule",
+        "body": "The Live Activity and the brief sit on opaque paper; everything else is material.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** make the countdown the largest element whenever a run is on screen (clamp(6rem, 15.5vw, 16rem), tabular, weight 300).",
+      "**Do** encode every agent and stage state by shape and fill as well as color: circle for working, square for done, diamond for failed, dashed for cut or planned.",
+      "**Do** keep honesty labels (Simulated, Replay, unverified, late) visible as tinted-wash pills or mono keys.",
+      "**Do** use `-text` state variants for any colored type.",
+      "**Do** pair every translucent surface with blur(30px) saturate(1.6).",
+      "**Do** use mono section tags (0.82rem, 7px square marker) as the section's own heading.",
+      "**Do** test in stage mode (18px root) and from across the room."
+    ],
+    "donts": [
+      "**Don't** show the Intelligence gradient on idle or done screens, except as the orb.",
+      "**Don't** add a second UI accent; blue is the only one.",
+      "**Don't** track tighter than -0.04em, or tighter than -0.01em at body and UI sizes.",
+      "**Don't** hide skipped stages or cancelled agents; they cancel, they don't disappear.",
+      "**Don't** use hard or offset shadows; the only colored light is the Intelligence glow.",
+      "**Don't** set a mono tag above a headline as a kicker; a tag is the section heading, not decoration."
+    ]
+  }
+}

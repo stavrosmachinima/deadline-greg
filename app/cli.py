@@ -45,7 +45,7 @@ async def main(task, minutes, best_effort=False):
         run.emit(type, **d)
         show({"type": type, **d})
 
-    out = await engine.run(task, p["questions"], deadline_s, TOOLS, cal, cap, emit)
+    out = await engine.run(task, p["questions"], deadline_s, TOOLS, cal, cap, emit, level)
     run.finish()
     wall = time.monotonic() - t0
     print("\n" + (out["brief_md"] or "(no brief)") + "\n")
