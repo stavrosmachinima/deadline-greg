@@ -35,6 +35,19 @@ Other research agents take as long as they take. This one takes as long as Greg 
 Primary user: sales and medical reps preparing for meetings with a fixed start time. See [PRODUCT.md](PRODUCT.md) for
 the product brief and [DESIGN.md](DESIGN.md) for the design system.
 
+## Time your own agent: `greg audit`
+
+How long does your AI agent really take? Greg reads your Claude Code logs on your machine and tells you.
+
+```sh
+uvx --from "git+https://github.com/stavrosmachinima/deadline-greg#subdirectory=greg" greg audit
+```
+
+No keys, no network, nothing leaves your machine. It prints numbers, never your prompts: the typical task, the
+1-in-10 tail, how much time a running task still needs, and what an honest 90% ETA would have looked like for you.
+`greg audit --share` prints an anonymous summary you can paste into a GitHub discussion. Needs
+[uv](https://docs.astral.sh/uv/) and Python 3.10+.
+
 ## What Greg gets
 
 | You have | Greg gets |
