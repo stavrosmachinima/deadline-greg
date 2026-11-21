@@ -158,7 +158,7 @@ def phone_text(md, stats):
     quoted = stats.get("quoted")
     level = f"{stats['level']} level" + (f" (quoted {quoted})" if quoted and quoted != stats["level"] else "")
     kind = {"draft": " · early draft, final writer was late", "cards": " · raw findings, no brief written"}
-    foot = (f"\n\n— T-Minus: delivered {stats['t_minus']:.0f}s before the deadline · {level} · "
+    foot = (f"\n\n— Deadline Greg: delivered {stats['t_minus']:.0f}s before the deadline · {level} · "
             f"{stats['agents']} agents ({stats['dropped']} dropped) · "
             f"{stats['verified_facts']}/{stats['facts']} facts verified{kind.get(stats.get('kind'), '')}")
     return md + foot

@@ -1,15 +1,49 @@
-# T-Minus
+<p align="center">
+  <img src="assets/greg.svg" width="480" alt="Greg, tapping his watch: 3pm sharp. 15 minutes, you hear me? Is it done yet?">
+</p>
 
-**The research agent that is never late.** Other research agents take as long as they take. T-Minus takes as
-long as you have.
+<h1 align="center">Deadline Greg</h1>
 
-Give it a task and the minutes you have. In about 10 seconds it says whether that is enough. If it is not, it
-gives the minimum and recommended time before the clock starts. If it is, it fans the work out to parallel
-research agents against a visible countdown, and delivers a sourced one-page brief to the screen and your phone
-at or before zero.
+<p align="center">
+  <em>Greg wants it by 3pm sharp. Greg gets it by 2:58.</em>
+</p>
 
-Built for the Gen AI Summit hackathon. Primary user: sales and medical reps preparing for visits with a fixed
-start time. See [PRODUCT.md](PRODUCT.md) for the product brief and [DESIGN.md](DESIGN.md) for the design system.
+<p align="center">
+  <img src="https://img.shields.io/badge/python-3.12%2B-111111?style=flat-square" alt="Python 3.12+">
+  <img src="https://img.shields.io/badge/agents-Claude%20%C2%B7%20Gemini-111111?style=flat-square" alt="Claude and Gemini">
+  <img src="https://img.shields.io/badge/search-Firecrawl-111111?style=flat-square" alt="Firecrawl">
+  <img src="https://img.shields.io/badge/built%20at-Gen%20AI%20Summit%20Athens-111111?style=flat-square" alt="Built at Gen AI Summit Athens">
+</p>
+
+---
+
+Every company has a Greg.
+
+> "I want this done by 3pm sharp."
+>
+> "I want it done in 15 minutes. You hear me?"
+
+Greg doesn't care how long the research takes. Greg cares when it lands. Deadline Greg is a tool to make Greg happy.
+
+Give it the task and Greg's deadline. In about 10 seconds it tells you whether the time is enough. If it is not, you get
+the minimum and the recommended time before the clock starts, so you can push back on Greg with numbers. If it is,
+dozens of research agents work in parallel against a visible countdown, and a sourced one-page brief reaches your
+screen and your phone at or before zero. Never after. Greg does not do "after".
+
+Other research agents take as long as they take. This one takes as long as Greg gives you.
+
+Primary user: sales and medical reps preparing for meetings with a fixed start time. See [PRODUCT.md](PRODUCT.md) for
+the product brief and [DESIGN.md](DESIGN.md) for the design system.
+
+## What Greg gets
+
+| You have | Greg gets |
+|---|---|
+| Not enough time | An honest "no", with the minimum and recommended time, in about 10 s |
+| A few minutes | Quick: 1 research round, sourced brief |
+| More | Standard: 2 rounds, facts checked against a second source |
+| Plenty | Deep: 3 rounds, verified, brief reviewed before it is sent |
+| Time left over | It goes back to you, for a follow-up question before Greg walks in |
 
 ## How it works
 
@@ -20,12 +54,6 @@ start time. See [PRODUCT.md](PRODUCT.md) for the product brief and [DESIGN.md](D
    time left. If they don't, it skips ahead.
 3. **Deliver.** At zero it sends the best version it has, and labels it: reviewed brief, brief, early draft, or
    sourced raw findings. Time it didn't need goes back to you for a follow-up question.
-
-| Depth | What it buys |
-|---|---|
-| Quick | 1 research round, sourced brief |
-| Standard | 2 rounds, facts verified against a second source |
-| Deep | 3 rounds, verified, brief reviewed before sending |
 
 Every LLM call races Claude and Gemini; the first valid answer wins. Web search and page content come from
 Firecrawl. Delivery to the phone is a Telegram bot.
@@ -63,7 +91,7 @@ uv run python -m app.cli "brief me on Mistral AI" --minutes 3
 
 ## Demo script (simulation mode)
 
-Recorded walkthrough with voiceover: [demo/tminus-demo.mp4](demo/tminus-demo.mp4) (0:58, simulated run, long waits
+Recorded walkthrough with voiceover: [demo/tminus-demo.mp4](demo/tminus-demo.mp4) (0:58, recorded under the old name T-Minus, simulated run, long waits
 sped up and labelled).
 
 These prompts get scripted, repeatable results in sim mode ([app/scenarios.py](app/scenarios.py)). They use the

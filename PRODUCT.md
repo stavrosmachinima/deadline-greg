@@ -14,7 +14,7 @@ This weekend the screen is also watched by Gen AI Summit judges: projected on st
 visits, and in a 1080p backup video.
 
 ## Product Purpose
-T-Minus is a research agent that takes a hard deadline as input. Given a task and the minutes available, it quotes in
+Deadline Greg is a research agent that takes a hard deadline as input. Given a task and the minutes available, it quotes in
 about 10 seconds whether that is feasible (minimum and recommended time if not), fans the work out to dozens of
 parallel sub-agents against a visible countdown, and delivers a sourced one-page brief to the screen and the phone at
 or before zero. It can also start on its own when a calendar meeting is about to begin. Success: every run delivered
@@ -39,7 +39,7 @@ from measured latencies, not model guesses; breadth is bought with tokens, depth
 - Calibration defaults are flagged as unmeasured until real timings exist.
 
 ## Brand Commitments
-- Name: T-Minus. Line: "the agent that is never late".
+- Name: Deadline Greg. Line: "the agent that is never late".
 - Honesty labels are part of the product: SIMULATED, REPLAY, best effort/unverified, late.
 - Visual direction pinned by the user: Apple style, a native macOS app with Apple Intelligence-style glow while the
   agent works.

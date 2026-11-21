@@ -1,5 +1,5 @@
 ---
-name: T-Minus
+name: Deadline Greg
 description: The agent that is never late. A native-feeling macOS app where time is the interface.
 colors:
   system-blue: "#0071E3"
@@ -170,13 +170,13 @@ components:
     padding: "20px 30px 24px"
 ---
 
-# Design System: T-Minus
+# Design System: Deadline Greg
 
 ## Overview
 
 **Creative North Star: "The Live Activity"**
 
-T-Minus reads as a native macOS Tahoe app, not a web dashboard. One screen, one object: a task capsule that becomes a Live Activity card whose countdown is the largest thing on screen. Everything else (stage track, agent swarm, the brief writing itself) hangs off that clock. Time is the interface; the rest is supporting evidence.
+Deadline Greg reads as a native macOS Tahoe app, not a web dashboard. One screen, one object: a task capsule that becomes a Live Activity card whose countdown is the largest thing on screen. Everything else (stage track, agent swarm, the brief writing itself) hangs off that clock. Time is the interface; the rest is supporting evidence.
 
 The ground is a grainy blue-grey haze with a soft diagonal light band, layered under translucent macOS materials (30px blur, 1.6 saturation) and a few opaque paper cards for the things that matter most: the Live Activity and the brief. Display type is light-weight and tight-tracked; data and section tags speak in mono. System blue is the only UI accent, and the four-color Intelligence gradient appears only while the agent is actually working. Light only: it projects well and is the Apple look the user chose (2026-11-14). No dark scheme.
 

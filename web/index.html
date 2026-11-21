@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
-<title>T-Minus</title>
+<title>Deadline Greg</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&family=Inter:opsz,wght@14..32,300..700&display=swap">
@@ -59,7 +59,7 @@ a:hover{text-decoration:underline}
 #app::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
   background:radial-gradient(circle,rgba(20,24,36,.16) 1px,transparent 1.6px) 0 0/24px 24px;
   -webkit-mask:radial-gradient(65% 60% at 58% 38%,#000,transparent);mask:radial-gradient(65% 60% at 58% 38%,#000,transparent)}
-/* idle Intelligence aurora behind the task capsule; brighter while T-Minus is thinking */
+/* idle Intelligence aurora behind the task capsule; brighter while Deadline Greg is thinking */
 .aurora{position:relative;width:100%;height:0}
 .aurora::before{content:"";position:absolute;z-index:-1;left:50%;top:-60px;width:min(760px,92%);height:190px;translate:-50% 0;border-radius:50%;
   background:conic-gradient(from var(--ang),var(--g1),var(--g2),var(--g3),var(--g4),var(--g1));filter:blur(56px);opacity:.32;
@@ -361,7 +361,7 @@ td .y{color:var(--ok-t)}td .n{color:var(--bad-t)}
 
 <div id="app">
 <aside id="side" aria-label="Record and history">
-  <div class="brand"><span class="orb"></span><div><b>T-Minus</b><small>The agent that is never late</small></div></div>
+  <div class="brand"><span class="orb"></span><div><b>Deadline Greg</b><small>The agent that is never late</small></div></div>
 
   <section class="sec">
     <h2 class="tag">Track record</h2>
@@ -399,7 +399,7 @@ td .y{color:var(--ok-t)}td .n{color:var(--bad-t)}
   <!-- State 1: input + quote -->
   <section id="vInput">
     <h1 class="display">How long do you have?</h1>
-    <p class="lede">Give T-Minus a task and a deadline. It tells you what fits, then delivers before the clock runs out.</p>
+    <p class="lede">Give it the task and Greg's deadline. It tells you what fits, then delivers before the clock runs out.</p>
     <div class="aurora" aria-hidden="true"></div>
     <form id="ask" autocomplete="off">
       <svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>
@@ -520,7 +520,7 @@ $("ask").onsubmit = async ev => {
   ev.preventDefault();
   const task = $("task").value.trim(), minutes = parseFloat($("minutes").value);
   $("err").hidden = true; $("quoteOut").innerHTML = "";
-  if (!task) { $("task").focus(); return showErr("Tell T-Minus what you need first."); }
+  if (!task) { $("task").focus(); return showErr("Tell Deadline Greg what you need first."); }
   if (!(minutes > 0)) { $("minutes").focus(); return showErr("Enter how many minutes you have."); }
   const b = $("quoteBtn");
   b.disabled = true; b.innerHTML = '<span class="spinner"></span>Checking'; $("vInput").classList.add("thinking");
@@ -846,7 +846,7 @@ $("simForm").onsubmit = async ev => {
 };
 function startedOnItsOwn(runId, task, deadline_s) {
   if (runId === curRun && es) return;
-  $("autoBanner").innerHTML = '<span class="orb spin"></span><div><div class="n-top"><span>T-MINUS · CALENDAR</span><span>now</span></div>' +
+  $("autoBanner").innerHTML = '<span class="orb spin"></span><div><div class="n-top"><span>DEADLINE GREG · CALENDAR</span><span>now</span></div>' +
     '<div class="n-title">Started on its own</div><div class="n-body">“' + esc(task) + "” begins in " + fmt(deadline_s) + ". Briefing you now.</div></div>";
   $("autoBanner").hidden = false;
   vt(() => watch(runId, "/api/runs/" + runId + "/events"));
