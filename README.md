@@ -9,21 +9,72 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/python-3.12%2B-111111?style=flat-square" alt="Python 3.12+">
+  <img src="https://img.shields.io/badge/license-MIT-111111?style=flat-square" alt="MIT license">
+  <img src="https://img.shields.io/badge/greg%20audit-no%20keys%20%C2%B7%20no%20network-111111?style=flat-square" alt="greg audit: no keys, no network">
   <img src="https://img.shields.io/badge/agents-Claude%20%C2%B7%20Gemini-111111?style=flat-square" alt="Claude and Gemini">
-  <img src="https://img.shields.io/badge/search-Firecrawl-111111?style=flat-square" alt="Firecrawl">
   <img src="https://img.shields.io/badge/built%20at-Gen%20AI%20Summit%20Athens-111111?style=flat-square" alt="Built at Gen AI Summit Athens">
+</p>
+
+<p align="center">
+  <strong>1,003 agent tasks timed &middot; an honest ETA held 94% of the time &middot; and was 15x the real time</strong><br>
+  <sub>Six weeks of one developer's Claude Code logs, 34 projects. A 90% ETA fit on the first 70% of tasks and tested on the latest 301. Keywords, prompt length, project, similar past prompts, a local 8B model guessing the steps: nothing got it below 12x. <a href="docs/post/i-timed-1000-agent-tasks.md">Full writeup</a> &middot; <a href="experiments/">reproduce it</a> &middot; <a href="#time-your-own-agent">run it on your logs</a>.</sub>
 </p>
 
 ---
 
-## Time your own agent: `greg audit`
+Every company has a Greg.
 
-I timed 1,003 of my own Claude Code tasks. An honest 90% ETA, quoted before each task, held 94% of the time, and for
-the median task it was 15 times longer than the real time. Nothing I tried got it below 12 times.
-[Read why](docs/post/i-timed-1000-agent-tasks.md). Then time yours:
+> "I want this done by 3pm sharp."
 
-```sh
+Greg doesn't care how long it takes. Greg cares when it lands.
+
+Your AI agent can't tell Greg when it'll finish. I timed 1,003 tasks to check. So Deadline Greg doesn't ask the
+agent when. It tells it.
+
+## Before / after
+
+You ask a research agent for a brief before a 3pm meeting. It says "a few minutes". At 2:59 it is still searching.
+
+With Greg, you give it the time. If the time is too short, it says so before the clock starts:
+
+```console
+$ uv run python -m app.cli "COPD inhaler adherence in older patients: latest evidence and guideline changes, for a pulmonologist meeting" --minutes 1
+SIMULATED plan: 8 questions, needs standard (Guideline details and study findings need a follow-up round and double-sourced facts.)
+quote: minimum 120s, recommended 190s, you have 58s -> NOT FEASIBLE  (cap 8)
+Refused up front; clock not spent. Ask for at least the minimum, or pass --best-effort.
+```
+
+Now you can push back on Greg with numbers. Give it 3 minutes and you get a sourced one-page brief before zero.
+Exit code 0 on time, 1 late, 2 refused.
+
+## Numbers
+
+<p align="center">
+  <img src="docs/post/img/time-left.svg" width="760" alt="Minutes a task still needs, by minutes it has already run. The 1-in-10 line climbs from 6.8 to 26.7 minutes; the typical line from 43 seconds to 4.9 minutes; a countdown from the 90% ETA reaches zero at 7.4 minutes.">
+</p>
+
+A 90% upper bound, quoted before each task, fit on my first 70% of tasks and tested on the latest 301:
+
+| how the ETA was made | held | bound / real time |
+|---|--:|--:|
+| one number for every task | 94% | 15.0x |
+| keywords in the prompt | 95% | 17.3x |
+| prompt length | 93% | 14.5x |
+| which project | 94% | 14.6x |
+| the 30 most similar past prompts | 96% | 14.3x |
+| a local 8B model guessing the steps | 94% | 14.7x |
+| **the smaller of the last two** | **93%** | **12.0x** |
+
+Every method stayed honest. None got close to a number you could plan with. A task is long because it takes many
+steps (8x spread), not slow ones (2x), and nothing in the prompt says how many. Once a task is running, the time it
+still needs goes up, not down. Method, tables and limits: [the writeup](docs/post/i-timed-1000-agent-tasks.md).
+
+**The point was never a better ETA.** If the finish time can't be predicted, it has to be set. Greg starts from the
+deadline and fits the work to it.
+
+## Time your own agent
+
+```bash
 uvx --from "git+https://github.com/stavrosmachinima/deadline-greg#subdirectory=greg" greg audit
 ```
 
@@ -31,96 +82,55 @@ uvx --from "git+https://github.com/stavrosmachinima/deadline-greg#subdirectory=g
   <img src="docs/post/img/card.svg" width="640" alt="greg audit card: 1,003 tasks in 34 projects, typical 43 s, 1 in 10 over 6.8 min, an honest 90% ETA held 94% of the time and was 15.0x the real time.">
 </p>
 
-No keys, no network, nothing leaves your machine. It prints numbers, never your prompts: the typical task, the
-1-in-10 tail, how much time a running task still needs, and what an honest 90% ETA would have looked like for you.
-It only sees the transcripts Claude Code still keeps (old ones are deleted after `cleanupPeriodDays`, a Claude Code
-setting). `greg audit --share` prints an anonymous summary;
-[paste it in Discussions](https://github.com/stavrosmachinima/deadline-greg/discussions) to compare with others.
-Needs [uv](https://docs.astral.sh/uv/) and Python 3.10+.
-
-## Why Greg
-
-Every company has a Greg.
-
-> "I want this done by 3pm sharp."
->
-> "I want it done in 15 minutes. You hear me?"
-
-Greg doesn't care how long the research takes. Greg cares when it lands. Deadline Greg is a tool to make Greg happy.
-
-Give it the task and Greg's deadline. In about 10 seconds it tells you whether the time is enough. If it is not, you get
-the minimum and the recommended time before the clock starts, so you can push back on Greg with numbers. If it is,
-dozens of research agents work in parallel against a visible countdown, and a sourced one-page brief reaches your
-screen and your phone before zero. In 23 test runs it landed on time every time; those deadlines were generous, and
-tight ones are not tested yet.
-
-Other research agents take as long as they take. This one takes as long as Greg gives you.
-
-Primary user: sales and medical reps preparing for meetings with a fixed start time. See [PRODUCT.md](PRODUCT.md) for
-the product brief and [DESIGN.md](DESIGN.md) for the design system.
-
-## What Greg gets
-
-| You have | Greg gets |
-|---|---|
-| Not enough time | An honest "no", with the minimum and recommended time, in about 10 s |
-| A few minutes | Quick: 1 research round, sourced brief |
-| More | Standard: 2 rounds, facts checked against a second source |
-| Plenty | Deep: 3 rounds, verified, brief reviewed before it is sent |
-| Time left over | It goes back to you, for a follow-up question before Greg walks in |
+Reads your Claude Code logs on your machine. No keys, no network. It prints numbers, never your prompts. It only
+sees the transcripts Claude Code still keeps (old ones go after `cleanupPeriodDays`). `greg audit --share` prints an
+anonymous summary: [paste it in Discussions](https://github.com/stavrosmachinima/deadline-greg/discussions). At 25
+shared cards I'll publish the combined numbers. Needs [uv](https://docs.astral.sh/uv/) and Python 3.10+.
 
 ## How it works
 
-1. **Quote.** A planner turns the task into 6 to 10 parallel research questions and picks the depth the task
-   needs. The time quote comes from measured latencies, not model guesses.
-2. **Run.** Stages run in order: research rounds, verification against independent sources, writing, review.
-   Before each optional stage the engine checks that the stage, the writing and the delivery still fit in the
-   time left. If they don't, it skips ahead.
-3. **Deliver.** At zero it sends the best version it has, and labels it: reviewed brief, brief, early draft, or
-   sourced raw findings. Time it didn't need goes back to you for a follow-up question.
+You give it a task and a deadline. It checks the clock before every decision:
 
-Every LLM call races Claude and Gemini; the first valid answer wins. Web search and page content come from
-Firecrawl. Delivery to the phone is a Telegram bot.
+```
+1. Is the time enough?        → no: say so in ~10 s, with the minimum and recommended time
+2. How deep can it go?        → quick (1 round), standard (2, facts checked), deep (3, verified, reviewed)
+3. Before each optional stage → do it, the writing and the delivery still fit? no: skip ahead
+4. Zero                       → send the best version it has, labelled for what it is
+5. Time left over?            → yours, for a follow-up question before Greg walks in
+```
+
+The quote comes from measured latencies, not model guesses. A planner splits the task into 6 to 10 parallel
+research questions. Every LLM call races Claude and Gemini; the first valid answer wins. Search and page content come
+from Firecrawl, phone delivery from a Telegram bot. In 23 test runs it landed on time every time; those deadlines
+were generous, and tight ones are not tested yet.
+
+Built for sales and medical reps preparing for meetings with a fixed start time.
 
 ## Run it
 
-Requires Python 3.12+ and [uv](https://docs.astral.sh/uv/).
+Python 3.12+ and [uv](https://docs.astral.sh/uv/).
 
 ```bash
 uv sync
-cp .env.example .env    # add keys for live research
+cp .env.example .env                                   # keys, for live research
+TMINUS_SIM=1 uv run uvicorn app.main:app --port 8000   # simulation: no keys needed
+uv run uvicorn app.main:app --port 8000                # live
 ```
 
-**Simulation mode** needs no keys. Use it for UI work and the stage demo:
+Open http://localhost:8000. Live mode needs at least `ANTHROPIC_API_KEY` and `FIRECRAWL_API_KEY`. Add
+`GEMINI_API_KEY` for provider racing, and `TELEGRAM_BOT_TOKEN` plus `TELEGRAM_CHAT_ID` for phone delivery. Without a
+search key, live runs fail every agent and fall back to an empty "cards" brief: that means you are not in sim mode.
+For a terminal run, prefix the CLI command above with `TMINUS_SIM=1` to simulate it.
 
-```bash
-TMINUS_SIM=1 uv run uvicorn app.main:app --port 8000
-```
+Demo: [demo/tminus-demo.mp4](demo/tminus-demo.mp4) (0:58, under the old name T-Minus, simulated run, long waits sped
+up and labelled).
 
-**Live mode** needs at least `ANTHROPIC_API_KEY` and `FIRECRAWL_API_KEY`. Add `GEMINI_API_KEY` for provider
-racing, and `TELEGRAM_BOT_TOKEN` plus `TELEGRAM_CHAT_ID` for phone delivery:
+<details>
+<summary><strong>Scripted demo prompts (simulation mode)</strong></summary>
 
-```bash
-uv run uvicorn app.main:app --port 8000
-```
-
-Open http://localhost:8000. Without a search key, live runs fail every agent and fall back to an empty
-"cards" brief: that means you are not in sim mode.
-
-**Terminal run** (exit code 0 on time, 1 late, 2 refused):
-
-```bash
-uv run python -m app.cli "brief me on Mistral AI" --minutes 3
-```
-
-## Demo script (simulation mode)
-
-Recorded walkthrough with voiceover: [demo/tminus-demo.mp4](demo/tminus-demo.mp4) (0:58, recorded under the old name T-Minus, simulated run, long waits
-sped up and labelled).
-
-These prompts get scripted, repeatable results in sim mode ([app/scenarios.py](app/scenarios.py)). They use the
-live product's default timings, so the quotes match an uncalibrated real run. Simulated runs show a
-**Simulated** pill and every scripted brief says so.
+These prompts get repeatable results in sim mode ([app/scenarios.py](app/scenarios.py)). They use the live
+product's default timings, so the quotes match an uncalibrated real run. Simulated runs show a **Simulated** pill
+and every scripted brief says so.
 
 | # | Where | Prompt | Minutes | Expected |
 |---|---|---|---|---|
@@ -132,23 +142,23 @@ live product's default timings, so the quotes match an uncalibrated real run. Si
 Matching is by keyword: "COPD" for the main brief, "COPD" plus "device" for the follow-up, "Elpen" for the
 calendar run. Any other prompt gets random simulated content.
 
-## Before presenting live
+</details>
+
+## Development
 
 ```bash
-uv run python -m app.calibrate models               # check model ids against the providers' live lists
-uv run python -m app.calibrate ramp                 # concurrency limits -> data/caps.json
-uv run python -m app.calibrate seed "task" ...      # real runs -> measured timings in data/calibration.json
+uv run pytest -q                                   # the research agent
+uv run --directory greg --with pytest pytest -q    # greg audit
+uv run python -m app.calibrate models              # check model ids against the providers' live lists
+uv run python -m app.calibrate ramp                # concurrency limits -> data/caps.json
+uv run python -m app.calibrate seed "task" ...     # real runs -> measured timings in data/calibration.json
 ```
 
-Until `seed` has run, quotes use default timings and the quote screen says so. Rerun on the demo network.
+Until `seed` has run, quotes use default timings and the quote screen says so.
+[PRODUCT.md](PRODUCT.md) is the product brief, [DESIGN.md](DESIGN.md) the design system.
 
-## Tests
-
-```bash
-uv run pytest -q
-```
-
-## Layout
+<details>
+<summary><strong>Layout</strong></summary>
 
 | Path | What it is |
 |---|---|
@@ -161,5 +171,30 @@ uv run pytest -q
 | [app/sim.py](app/sim.py), [app/scenarios.py](app/scenarios.py) | Simulation mode and the scripted demo runs |
 | [app/cli.py](app/cli.py), [app/calibrate.py](app/calibrate.py) | Terminal run and measurement scripts |
 | [web/index.html](web/index.html) | The whole UI: one static page, vanilla JS, no build step |
+| [greg/](greg/) | `greg audit`: stdlib only, no network |
+| [experiments/](experiments/) | The timing study behind the numbers above |
 | `runs/` | One JSONL event log per run, used for replay |
-| [tasks/](tasks/) | Build plan, status and notes |
+
+</details>
+
+## FAQ
+
+**Can it tell me when my agent will finish?**
+No. Neither can your agent. [1,003 tasks say so.](docs/post/i-timed-1000-agent-tasks.md)
+
+**Is Greg ever late?**
+Not in 23 test runs. Those deadlines were generous; tight ones are next. Greg has been told.
+
+**Does `greg audit` send my prompts anywhere?**
+No network, no keys, no prompts in the output. It is under 300 lines of stdlib Python in [greg/](greg/). Read them
+before 3pm.
+
+**Only Claude Code?**
+For now. Log readers for other agents are welcome as pull requests.
+
+**Why "Greg"?**
+Every company has one.
+
+## License
+
+[MIT](LICENSE). Short enough to read before 3pm.
