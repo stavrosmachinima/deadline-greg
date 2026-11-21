@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="430" viewBox="0 0 760 430" role="img"
+ aria-label="Time still needed by time already running, 1,003 Claude Code tasks. 1 in 10 needs over: 6.8 min, 9.6 min, 12.2 min, 14.1 min, 18.5 min, 26.7 min. Typical: 43 s, 75 s, 2.1 min, 3.3 min, 3.8 min, 4.9 min. At 0, 0.5, 1, 2, 5 and 10 minutes.">
+<style>
+ text{font:13px system-ui,-apple-system,"Segoe UI",sans-serif;fill:#52514e} .ti{font-size:17px;font-weight:650;fill:#0b0b0b}
+ .t{font-size:12px} .v{fill:#0b0b0b;font-weight:600} .g{stroke:#e4e3df;stroke-width:1} .bg{fill:#fcfcfb}
+ .la{fill:none;stroke:#2a78d6;stroke-width:2.5} .lb{fill:none;stroke:#eb6834;stroke-width:2.5}
+ .lc{fill:none;stroke:#52514e;stroke-width:2;stroke-dasharray:6 5}
+ .da{fill:#2a78d6} .db{fill:#eb6834} .ring{stroke:#fcfcfb;stroke-width:2}
+ @media (prefers-color-scheme:dark){text{fill:#c3c2b7} .ti,.v{fill:#f0efec} .g{stroke:#383835} .bg{fill:#1a1a19}
+  .la{stroke:#3987e5} .lb{stroke:#d95926} .lc{stroke:#c3c2b7} .da{fill:#3987e5} .db{fill:#d95926} .ring{stroke:#1a1a19}}
+</style>
+<rect width="760" height="430" rx="12" class="bg"/>
+<text x="24" y="36" class="ti">The longer a task has run, the more time it still needs</text>
+<text x="24" y="58">1,003 Claude Code tasks, one developer, six weeks</text>
+<g transform="translate(24,76)"><rect width="14" height="3" y="-4" rx="1.5" class="da"/><text x="20">1 in 10 needs over</text>
+<rect x="160" width="14" height="3" y="-4" rx="1.5" class="db"/><text x="180">typical time left</text>
+<line x1="306" x2="322" y1="-3" y2="-3" class="lc"/><text x="328">countdown from the 90% ETA</text></g>
+<line x1="64" x2="560" y1="372.0" y2="372.0" class="g"/><text x="54" y="376.0" class="t" text-anchor="end">0</text><line x1="64" x2="560" y1="280.0" y2="280.0" class="g"/><text x="54" y="284.0" class="t" text-anchor="end">10</text><line x1="64" x2="560" y1="188.0" y2="188.0" class="g"/><text x="54" y="192.0" class="t" text-anchor="end">20</text><line x1="64" x2="560" y1="96.0" y2="96.0" class="g"/><text x="54" y="100.0" class="t" text-anchor="end">30</text><text x="64.0" y="392" class="t" text-anchor="middle">0</text><text x="163.2" y="392" class="t" text-anchor="middle">2</text><text x="262.4" y="392" class="t" text-anchor="middle">4</text><text x="361.6" y="392" class="t" text-anchor="middle">6</text><text x="460.8" y="392" class="t" text-anchor="middle">8</text><text x="560.0" y="392" class="t" text-anchor="middle">10</text>
+<text x="312.0" y="416" class="t" text-anchor="middle">minutes the task has already run</text>
+<text transform="translate(18,234.0) rotate(-90)" class="t" text-anchor="middle">minutes it still needs</text>
+<path d="M64.0,303.9 L431.0,372.0" class="lc"/>
+<path d="M64.0,309.4 L88.8,283.7 L113.6,259.8 L163.2,242.3 L312.0,201.8 L560.0,126.4" class="la"/><path d="M64.0,365.4 L88.8,360.5 L113.6,352.7 L163.2,341.6 L312.0,337.0 L560.0,326.9" class="lb"/>
+<circle cx="64.0" cy="309.4" r="4.5" class="da ring"/><circle cx="88.8" cy="283.7" r="4.5" class="da ring"/><circle cx="113.6" cy="259.8" r="4.5" class="da ring"/><circle cx="163.2" cy="242.3" r="4.5" class="da ring"/><circle cx="312.0" cy="201.8" r="4.5" class="da ring"/><circle cx="560.0" cy="126.4" r="4.5" class="da ring"/><circle cx="64.0" cy="365.4" r="4.5" class="db ring"/><circle cx="88.8" cy="360.5" r="4.5" class="db ring"/><circle cx="113.6" cy="352.7" r="4.5" class="db ring"/><circle cx="163.2" cy="341.6" r="4.5" class="db ring"/><circle cx="312.0" cy="337.0" r="4.5" class="db ring"/><circle cx="560.0" cy="326.9" r="4.5" class="db ring"/>
+<text x="572" y="130.4" class="v">26.7 min</text>
+<text x="572" y="147.4">1 in 10 needs over</text>
+<text x="572" y="330.9" class="v">4.9 min</text>
+<text x="572" y="347.9">typical time left</text>
+<text x="439.0" y="362.0">countdown says done</text>
+</svg>

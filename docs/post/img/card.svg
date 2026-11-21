@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="747" height="707" viewBox="0 0 747 707" role="img"
+ aria-label="greg audit card: 1,003 tasks in 34 projects, 10 Oct to 21 Nov 2026">
+<style>text{font:14px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace} .h{fill:#f0efec;font-weight:700} .b{fill:#c3c2b7}</style>
+<rect width="747" height="707" rx="12" fill="#1a1a19"/>
+<text x="28" y="43" class="h" xml:space="preserve">Deadline Greg audit of your Claude Code tasks</text>
+<text x="28" y="64" class="h" xml:space="preserve">1,003 tasks in 34 projects, 10 Oct to 21 Nov 2026</text>
+<text x="28" y="85" class="h" xml:space="preserve">141 more left out: they probably waited on you (a question, or 10+ silent minutes)</text>
+<text x="28" y="127" class="h" xml:space="preserve">How long a task takes</text>
+<text x="28" y="148" class="b" xml:space="preserve">  typical              43 s</text>
+<text x="28" y="169" class="b" xml:space="preserve">  1 in 10 takes over   6.8 min   (9.5x the typical task)</text>
+<text x="28" y="190" class="b" xml:space="preserve">  longest              89.7 min</text>
+<text x="28" y="232" class="h" xml:space="preserve">Once a task is running</text>
+<text x="28" y="253" class="b" xml:space="preserve">  still running after   share of tasks   typical time left   1 in 10 needs over</text>
+<text x="28" y="274" class="b" xml:space="preserve">  30 s                  59%              75 s                9.6 min</text>
+<text x="28" y="295" class="b" xml:space="preserve">  1 min                 41%              2.1 min             12.2 min</text>
+<text x="28" y="316" class="b" xml:space="preserve">  2 min                 27%              3.3 min             14.1 min</text>
+<text x="28" y="337" class="b" xml:space="preserve">  5 min                 14%              3.8 min             18.5 min</text>
+<text x="28" y="358" class="b" xml:space="preserve">  10 min                6%               4.9 min             26.7 min</text>
+<text x="28" y="379" class="b" xml:space="preserve">  The longer a task has run, the more time it still needs.</text>
+<text x="28" y="421" class="h" xml:space="preserve">What makes a task long</text>
+<text x="28" y="442" class="b" xml:space="preserve">  tool calls per task   typical 3       1 in 10 over 24       (8.0x)</text>
+<text x="28" y="463" class="b" xml:space="preserve">  time per tool call    typical 13 s    1 in 10 over 27 s     (2.1x)</text>
+<text x="28" y="484" class="b" xml:space="preserve">  The number of steps varies more than the time each step takes.</text>
+<text x="28" y="526" class="h" xml:space="preserve">An honest ETA, quoted before a task starts</text>
+<text x="28" y="547" class="b" xml:space="preserve">  A 90% ETA from your history says 7.4 min, whatever the task.</text>
+<text x="28" y="568" class="b" xml:space="preserve">  On your latest 301 tasks it held 94% of the time (goal: 90%).</text>
+<text x="28" y="589" class="b" xml:space="preserve">  For the median task it was 15.0x the real time.</text>
+<text x="28" y="610" class="b" xml:space="preserve">  Honest, but too wide to plan with.</text>
+<text x="28" y="652" class="h" xml:space="preserve">Read on this machine. Nothing was sent anywhere.</text>
+<text x="28" y="673" class="h" xml:space="preserve">Share an anonymous summary: greg audit --share</text>
+</svg>
