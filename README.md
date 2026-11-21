@@ -17,6 +17,29 @@
 
 ---
 
+## Time your own agent: `greg audit`
+
+I timed 1,003 of my own Claude Code tasks. An honest 90% ETA, quoted before each task, held 94% of the time, and for
+the median task it was 15 times longer than the real time. Nothing I tried got it below 12 times.
+[Read why](docs/post/i-timed-1000-agent-tasks.md). Then time yours:
+
+```sh
+uvx --from "git+https://github.com/stavrosmachinima/deadline-greg#subdirectory=greg" greg audit
+```
+
+<p align="center">
+  <img src="docs/post/img/card.svg" width="640" alt="greg audit card: 1,003 tasks in 34 projects, typical 43 s, 1 in 10 over 6.8 min, an honest 90% ETA held 94% of the time and was 15.0x the real time.">
+</p>
+
+No keys, no network, nothing leaves your machine. It prints numbers, never your prompts: the typical task, the
+1-in-10 tail, how much time a running task still needs, and what an honest 90% ETA would have looked like for you.
+It only sees the transcripts Claude Code still keeps (old ones are deleted after `cleanupPeriodDays`, a Claude Code
+setting). `greg audit --share` prints an anonymous summary;
+[paste it in Discussions](https://github.com/stavrosmachinima/deadline-greg/discussions) to compare with others.
+Needs [uv](https://docs.astral.sh/uv/) and Python 3.10+.
+
+## Why Greg
+
 Every company has a Greg.
 
 > "I want this done by 3pm sharp."
@@ -28,25 +51,13 @@ Greg doesn't care how long the research takes. Greg cares when it lands. Deadlin
 Give it the task and Greg's deadline. In about 10 seconds it tells you whether the time is enough. If it is not, you get
 the minimum and the recommended time before the clock starts, so you can push back on Greg with numbers. If it is,
 dozens of research agents work in parallel against a visible countdown, and a sourced one-page brief reaches your
-screen and your phone at or before zero. Never after. Greg does not do "after".
+screen and your phone before zero. In 23 test runs it landed on time every time; those deadlines were generous, and
+tight ones are not tested yet.
 
 Other research agents take as long as they take. This one takes as long as Greg gives you.
 
 Primary user: sales and medical reps preparing for meetings with a fixed start time. See [PRODUCT.md](PRODUCT.md) for
 the product brief and [DESIGN.md](DESIGN.md) for the design system.
-
-## Time your own agent: `greg audit`
-
-How long does your AI agent really take? Greg reads your Claude Code logs on your machine and tells you.
-
-```sh
-uvx --from "git+https://github.com/stavrosmachinima/deadline-greg#subdirectory=greg" greg audit
-```
-
-No keys, no network, nothing leaves your machine. It prints numbers, never your prompts: the typical task, the
-1-in-10 tail, how much time a running task still needs, and what an honest 90% ETA would have looked like for you.
-`greg audit --share` prints an anonymous summary you can paste into a GitHub discussion. Needs
-[uv](https://docs.astral.sh/uv/) and Python 3.10+.
 
 ## What Greg gets
 
