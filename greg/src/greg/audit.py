@@ -96,7 +96,7 @@ def _lines(rows: list[str]) -> list[str]:
 
 def card(s: Summary) -> str:
     out = ["Deadline Greg audit of your Claude Code tasks",
-           f"{s.n:,} tasks in {s.projects:,} projects, {fmt_span(s.first, s.last)}"]
+           f"{s.n:,} tasks in {s.projects:,} project{'s' if s.projects != 1 else ''}, {fmt_span(s.first, s.last)}"]
     if s.left_out > 0:
         out.append(f"{s.left_out:,} more left out: they probably waited on you (a question, or 10+ silent minutes)")
     out += ["", "How long a task takes"]
@@ -112,10 +112,10 @@ def card(s: Summary) -> str:
             out.append("  The longer a task has run, the more time it still needs.")
     steps = s.t90 / max(s.t50, 1)
     out += ["", "What makes a task long",
-            f"  {'tool calls per task':<22}typical {s.t50}   1 in 10 over {s.t90}   ({steps:.1f}x)"]
+            f"  {'tool calls per task':<22}typical {s.t50:<8}1 in 10 over {s.t90:<9}({steps:.1f}x)"]
     if s.s50 is not None:
         per = s.s90 / s.s50
-        out.append(f"  {'time per tool call':<22}typical {fmt_dur(s.s50)}   1 in 10 over {fmt_dur(s.s90)}   ({per:.1f}x)")
+        out.append(f"  {'time per tool call':<22}typical {fmt_dur(s.s50):<8}1 in 10 over {fmt_dur(s.s90):<9}({per:.1f}x)")
         if steps > per:
             out.append("  The number of steps varies more than the time each step takes.")
     out += ["", "An honest ETA, quoted before a task starts",

@@ -52,6 +52,13 @@ def test_card_conditional_lines_off():
     assert "Once a task is running" not in card(dataclasses.replace(REAL, running=()))
     assert "too wide" not in card(dataclasses.replace(REAL, coverage=0.80))   # not honest: don't say so
     assert "too wide" in card(dataclasses.replace(REAL, coverage=0.85))
+    assert "995 tasks in 1 project, " in card(dataclasses.replace(REAL, projects=1))
+
+
+def test_card_step_columns_line_up():
+    lines = card(REAL).splitlines()
+    a, b = (next(l for l in lines if l.lstrip().startswith(k)) for k in ("tool calls per task", "time per tool call"))
+    assert a.index("1 in 10 over") == b.index("1 in 10 over") and a.index("(") == b.index("(")
 
 
 def test_share_real():
