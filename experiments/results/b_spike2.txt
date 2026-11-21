@@ -1,0 +1,18 @@
+# experiments/b_spike2.py, run 2026-11-21 on the author's local Claude Code transcripts (one snapshot with greg_audit.txt) (local ollama, GTX 1070)
+turns 1003, to score 7
+embedded in 2s
+
+up-front 90% bound, fit on first 70% (n=702), tested on later 30% (n=301):
+  no information (baseline)      coverage 94.4%  median bound   7.4m  median bound/actual  15.0x
+  kNN on embeddings (k=30)       coverage 96.0%  median bound   7.1m  median bound/actual  14.3x
+    corr(log kNN median, log actual) = 0.20
+
+  qwen3 8b answered 1003/1003; guess p50 0 p90 2
+    spearman(guess, actual tool calls) = 0.23
+    spearman(guess, actual duration)   = 0.13
+    guess bucket 1: n= 532  p50     38s  p90   6.3m
+    guess bucket 2: n= 164  p50   2.1m  p90  11.2m
+    guess bucket 3: n=   5  p50   3.5m  p90   6.1m
+    guess bucket 4: n=   1  p50     87s  p90     87s
+  qwen3 8b step guess            coverage 94.0%  median bound   6.3m  median bound/actual  14.7x
+  min(kNN, step guess)           coverage 93.0%  median bound   6.3m  median bound/actual  12.0x

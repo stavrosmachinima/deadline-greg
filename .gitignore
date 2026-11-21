@@ -26,3 +26,9 @@ data/calibration.json
 # impeccable local output
 .impeccable/review/
 .impeccable/hook.cache.json
+
+# spike caches hold embeddings of private prompts; never commit
+*cache*.json
+
+# hyperframes tool state: holds absolute local paths
+brag-output/composition/.hyperframes/

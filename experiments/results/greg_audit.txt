@@ -1,0 +1,46 @@
+# greg audit, run 2026-11-21 on the author's local Claude Code transcripts (one snapshot with greg_audit.txt)
+Deadline Greg audit of your Claude Code tasks
+1,003 tasks in 34 projects, 10 Oct to 21 Nov 2026
+141 more left out: they probably waited on you (a question, or 10+ silent minutes)
+
+How long a task takes
+  typical              43 s
+  1 in 10 takes over   6.8 min   (9.5x the typical task)
+  longest              89.7 min
+
+Once a task is running
+  still running after   share of tasks   typical time left   1 in 10 needs over
+  30 s                  59%              75 s                9.6 min
+  1 min                 41%              2.1 min             12.2 min
+  2 min                 27%              3.3 min             14.1 min
+  5 min                 14%              3.8 min             18.5 min
+  10 min                6%               4.9 min             26.7 min
+  The longer a task has run, the more time it still needs.
+
+What makes a task long
+  tool calls per task   typical 3       1 in 10 over 24       (8.0x)
+  time per tool call    typical 13 s    1 in 10 over 27 s     (2.1x)
+  The number of steps varies more than the time each step takes.
+
+An honest ETA, quoted before a task starts
+  A 90% ETA from your history says 7.4 min, whatever the task.
+  On your latest 301 tasks it held 94% of the time (goal: 90%).
+  For the median task it was 15.0x the real time.
+  Honest, but too wide to plan with.
+
+Read on this machine. Nothing was sent anywhere.
+Share an anonymous summary: greg audit --share
+
+# greg audit --share
+**My Claude Code tasks, timed by [Deadline Greg](https://github.com/stavrosmachinima/deadline-greg)**: 1,003 tasks over 43 days
+
+| | typical | 1 in 10 over |
+|---|---|---|
+| time per task | 43 s | 6.8 min |
+| time left once past 10 min | 4.9 min | 26.7 min |
+| tool calls per task | 3 | 24 |
+| time per tool call | 13 s | 27 s |
+
+A 90% ETA quoted up front held 94% of the time and was 15.0x the real time for the median task.
+
+<sub>Made with `greg audit --share`: aggregate numbers, computed on my machine.</sub>

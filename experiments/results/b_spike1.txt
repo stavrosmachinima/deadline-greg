@@ -1,0 +1,42 @@
+# experiments/b_spike.py, run 2026-11-21 on the author's local Claude Code transcripts (one snapshot with greg_audit.txt)
+turns 1003 (141 dropped as waiting on the human)  projects 34  with turn_duration 809  dates 2026-10-10 to 2026-11-21
+duration p10      5s p50     43s p90   6.8m p99  27.2m  p90/p50 = 9.5x  longest  89.7m
+tool calls per turn p50 3 p90 24 (8.0x);  seconds per tool call (turns with 3+, n=563) p50 13s p90 27s (2.1x)
+duration = sum of turn timers; turns with 2+ timers (agent woke again inside the turn): 42
+time left once running, all kept turns (greg audit's card table): E, share still running, left p50, left p90
+  E=    30s   59%  left p50     75s  left p90   9.6m
+  E=    60s   41%  left p50   2.1m  left p90  12.2m
+  E=  2.0m   27%  left p50   3.3m  left p90  14.1m
+  E=  5.0m   14%  left p50   3.8m  left p90  18.5m
+  E= 10.0m    6%  left p50   4.9m  left p90  26.7m
+
+by category (all data): n, p50, p90, p90/p50
+  question   n= 271  p50     41s  p90   4.5m    6.6x
+  other      n= 230  p50     44s  p90   8.3m   11.2x
+  build      n= 216  p50     40s  p90   7.0m   10.4x
+  slash      n=  90  p50     12s  p90   3.2m   16.7x
+  fix        n=  81  p50     56s  p90  11.2m   12.0x
+  go-ahead   n=  69  p50    108s  p90  10.5m    5.8x
+  review     n=  46  p50     51s  p90   5.8m    6.8x
+
+corr(log duration, log prompt length) = -0.08
+corr(log duration, log #tool calls+1)  = 0.84  (not known up front: only an upper limit on what tool count could explain)
+
+up-front 90% bound, fit on first 70% (n=702), tested on the later 30% (n=301):
+  no information               coverage 94.4%  median bound   7.4m  median bound/actual  15.0x
+  prompt category              coverage 95.0%  median bound   8.0m  median bound/actual  17.3x
+  prompt length bucket         coverage 92.7%  median bound   7.1m  median bound/actual  14.5x
+  category x length            coverage 94.7%  median bound  10.0m  median bound/actual  20.1x
+  project                      coverage 94.0%  median bound   7.4m  median bound/actual  14.6x
+
+mid-run: turn still running after E seconds -> time LEFT (fit on first 70%, coverage on last 30%)
+  E=     0s  still running 100.0%  left p50     56s  left p90   7.4m  test coverage 94.4%
+  E=    30s  still running 63.7%  left p50     87s  left p90  10.1m  test coverage 93.9%
+  E=    60s  still running 48.0%  left p50   2.2m  left p90  12.2m  test coverage 89.6%
+  E=  2.0m  still running 31.1%  left p50   3.3m  left p90  14.1m  test coverage 89.6%
+  E=  5.0m  still running 16.0%  left p50   4.1m  left p90  18.5m  test coverage 92.0%
+
+mid-run with tool calls so far (after 60s): time left p90 by tool calls done in the first 60s
+  0-2  tools  n= 110  left p50    116s  left p90  12.2m
+  3-6  tools  n= 174  left p50   2.4m  left p90  12.7m
+  7+   tools  n= 130  left p50    113s  left p90  11.9m

@@ -1,0 +1,25 @@
+# experiments/b_spike3.py, run 2026-11-21 on the author's local Claude Code transcripts (one snapshot with greg_audit.txt)
+
+E=15s: 744 of 1003 turns still running (74%); long = total > 5 min
+  heavy/1  n=  12  P(long)  33%  left p50   3.2m  left p90  14.0m
+  heavy/2  n=  15  P(long)  13%  left p50     79s  left p90  10.4m
+  heavy/3  n=  45  P(long)  31%  left p50   2.1m  left p90  11.9m
+  light/0  n= 277  P(long)  19%  left p50     56s  left p90   7.8m
+  light/1  n= 127  P(long)  17%  left p50     56s  left p90  10.3m
+  light/2  n= 119  P(long)  18%  left p50     48s  left p90   6.5m
+  light/3  n= 149  P(long)  15%  left p50     47s  left p90   9.4m
+  bound on time LEFT, no information         coverage 96.0%  median   9.5m  median bound/actual-left  19.2x
+  bound on time LEFT, first-E-seconds tools  coverage 96.0%  median   9.5m  median bound/actual-left  19.9x
+  bound on time LEFT, tools x category       coverage 93.8%  median   9.5m  median bound/actual-left  16.0x
+
+E=30s: 594 of 1003 turns still running (59%); long = total > 5 min
+  heavy/1  n=   9  P(long)  22%  left p50     40s  left p90  13.8m
+  heavy/2  n=   5  P(long)  40%  left p50     32s  left p90   5.5m
+  heavy/3  n=  78  P(long)  29%  left p50   2.1m  left p90  13.1m
+  light/0  n= 133  P(long)  26%  left p50     71s  left p90   8.9m
+  light/1  n=  77  P(long)  16%  left p50     71s  left p90   9.1m
+  light/2  n=  72  P(long)  24%  left p50     86s  left p90  13.8m
+  light/3  n= 220  P(long)  21%  left p50     68s  left p90   9.1m
+  bound on time LEFT, no information         coverage 93.3%  median  10.1m  median bound/actual-left  17.2x
+  bound on time LEFT, first-E-seconds tools  coverage 93.3%  median  11.6m  median bound/actual-left  18.3x
+  bound on time LEFT, tools x category       coverage 92.2%  median  10.1m  median bound/actual-left  16.0x
