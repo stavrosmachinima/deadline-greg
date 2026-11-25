@@ -119,3 +119,58 @@ def test_no_private_text(tmp_path):
     files = [p for p in tmp_path.rglob("*") if p.is_file()]
     assert files and not any(SECRET in p.read_text(errors="ignore") for p in files)
     assert len(log_lines(tmp_path)[0]["project"]) == 8
+
+
+# Task 3
+
+
+def tool(name="Bash", session="s1"):
+    return {"session_id": session, "tool_name": name, "cwd": f"/w/{SECRET}", "transcript_path": "/nonexistent"}
+
+
+def batch(session="s1"):
+    return {"session_id": session, "cwd": f"/w/{SECRET}", "transcript_path": "/nonexistent", "tool_calls": []}
+
+
+def ctx(out):
+    return out["hookSpecificOutput"]["additionalContext"]
+
+
+def test_countdown(tmp_path):
+    start(tmp_path)
+    assert ctx(run(tmp_path, "PostToolBatch", batch(), 1228)) == "Greg: 6m 12s left."
+    assert "passed 40 s ago" in ctx(run(tmp_path, "PostToolBatch", batch(), 1640))
+    for mode in ["prompt", "off"]:
+        start(tmp_path, session=mode, env={"GREG_MODE": mode})
+        assert run(tmp_path, "PostToolBatch", batch(mode), 1228, {"GREG_MODE": mode}) is None
+
+
+def test_deny_after_deadline(tmp_path):
+    start(tmp_path)
+    out = run(tmp_path, "PreToolUse", tool(), 1601)["hookSpecificOutput"]
+    assert out["permissionDecision"] == "deny" and g._clock(1600)[:5] in out["permissionDecisionReason"]
+    assert run(tmp_path, "PreToolUse", tool(), 1599) is None
+    start(tmp_path, session="c", env={"GREG_MODE": "countdown"})
+    assert run(tmp_path, "PreToolUse", tool(session="c"), 1601) is None
+
+
+def test_allowlist(tmp_path):
+    start(tmp_path)
+    for name in ["SubagentHandback", "TaskStop"]:
+        assert run(tmp_path, "PreToolUse", tool(name), 1601) is None
+
+
+def test_backstop(tmp_path):
+    start(tmp_path)
+    out = run(tmp_path, "PreToolUse", tool(), 1661)
+    assert out["hookSpecificOutput"]["permissionDecision"] == "deny"
+    assert out["continue"] is False and out["stopReason"]
+    lines = log_lines(tmp_path)
+    assert len(lines) == 1 and lines[0]["end"] == "cut" and lines[0]["on_time"] is False
+    run(tmp_path, "PreToolUse", tool(), 1670)
+    assert len(log_lines(tmp_path)) == 1
+
+
+def test_no_task_no_effect(tmp_path):
+    assert run(tmp_path, "PreToolUse", tool(), 1601) is None
+    assert run(tmp_path, "PostToolBatch", batch(), 1601) is None

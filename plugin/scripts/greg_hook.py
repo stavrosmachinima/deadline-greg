@@ -148,9 +148,44 @@ def _user_prompt(payload: dict, now: float, data: Path, env: dict) -> dict | Non
     return {"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": ctx}}
 
 
+ALLOW_LATE = ("SubagentHandback", "TaskStop")  # denying the hand-back drops the subagent's report
+GRACE_S = 60  # the report gets a minute; past it the backstop ends the turn
+
+
+def _countdown(task: dict, now: float) -> dict | None:
+    if task["mode"] not in ("countdown", "stop"):
+        return None
+    left = task["deadline"] - now
+    text = (f"Greg: {int(left) // 60}m {int(left) % 60}s left." if left > 0
+            else f"Greg deadline passed {int(-left)} s ago.")
+    return {"hookSpecificOutput": {"hookEventName": "PostToolBatch", "additionalContext": text}}
+
+
+def _pre_tool(task: dict, state: dict, payload: dict, now: float, data: Path, env: dict) -> dict | None:
+    if task["mode"] != "stop" or now <= task["deadline"] or payload.get("tool_name") in ALLOW_LATE:
+        return None
+    out = {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
+           "permissionDecisionReason": f"Greg deadline {_clock(task['deadline'])} has passed. Tool calls are refused."}}
+    if now > task["deadline"] + GRACE_S:
+        # Stop never fires after continue:false (spike item 10), so the task is logged here, once.
+        if not task.get("logged"):
+            close_task(data, env, state, payload, now, "cut")
+            save_state(data, payload.get("session_id", ""), state)
+        out.update({"continue": False, "stopReason": "Greg: deadline passed, turn ended."})
+    return out
+
+
 def handle(event: str, payload: dict, now: float, data: Path, env: dict) -> dict | None:
     if event == "UserPromptSubmit":
         return _user_prompt(payload, now, data, env)
+    state = load_state(data, payload.get("session_id", ""))
+    task = state.get("task")
+    if not task:
+        return None
+    if event == "PostToolBatch":
+        return _countdown(task, now)
+    if event == "PreToolUse":
+        return _pre_tool(task, state, payload, now, data, env)
     return None
 
 
