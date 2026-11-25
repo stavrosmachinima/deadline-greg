@@ -1,0 +1,174 @@
+"""Deadline Greg: one hook script for every event. `greg_hook.py <Event>`, hook JSON on stdin.
+
+Stdlib only, no network. Fails open: any error -> exit 0, nothing on stdout, one line in <data>/errors.
+Nothing written anywhere holds prompt text, paths or project names.
+"""
+import hashlib
+import hmac
+import json
+import os
+import re
+import secrets
+import sys
+import time
+from pathlib import Path
+
+MODES = ("off", "prompt", "countdown", "stop")
+WAKEUPS = ("<task-notification", "<agent-message", "<cross-session-message")  # spike 2026-11-25
+CMD = re.compile(r"^/(?:deadline-greg:)?greg(?:\s+(.*))?$", re.S)
+USAGE = "3pm sharp. You hear me? Usage: /greg 10m <task>  (time: 90s, 10m, 1h)."
+
+
+def parse_time(s: str) -> int | None:
+    m = re.fullmatch(r"(\d+)([smh])", s or "")
+    if not m:
+        return None
+    secs = int(m[1]) * {"s": 1, "m": 60, "h": 3600}[m[2]]
+    return secs if 10 <= secs <= 8 * 3600 else None
+
+
+# --- files --------------------------------------------------------------------------------------------------
+
+
+def _state_path(data: Path, session: str) -> Path:
+    safe = re.sub(r"[^A-Za-z0-9_-]", "_", session or "none")
+    return data / "sessions" / f"{safe}.json"
+
+
+def load_state(data: Path, session: str) -> dict:
+    try:
+        st = json.loads(_state_path(data, session).read_text())
+        return st if isinstance(st, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def save_state(data: Path, session: str, state: dict) -> None:
+    p = _state_path(data, session)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = p.with_suffix(f".{os.getpid()}.tmp")
+    tmp.write_text(json.dumps(state))
+    os.replace(tmp, p)
+
+
+def append_log(path: Path, line: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "a") as f:  # one short write per line: O_APPEND keeps parallel sessions' lines whole
+        f.write(json.dumps(line) + "\n")
+
+
+def log_path(data: Path, env: dict) -> Path:
+    return Path(env["GREG_LOG"]) if env.get("GREG_LOG") else data / "log.jsonl"
+
+
+def project_id(data: Path, cwd: str) -> str:
+    kp = data / "key"
+    try:
+        key = kp.read_bytes()
+    except OSError:
+        data.mkdir(parents=True, exist_ok=True)
+        key = secrets.token_bytes(32)
+        try:
+            with open(kp, "xb") as f:
+                f.write(key)
+        except FileExistsError:  # another session made it first
+            key = kp.read_bytes()
+    return hmac.new(key, (cwd or "").encode(), hashlib.sha256).hexdigest()[:8]
+
+
+# --- task lifecycle -----------------------------------------------------------------------------------------
+
+
+def _mode(env: dict) -> str:
+    m = env.get("GREG_MODE", "stop")
+    return m if m in MODES else "stop"
+
+
+def _clock(t: float) -> str:
+    return time.strftime("%H:%M:%S", time.localtime(t))
+
+
+def _span(secs: float) -> str:
+    secs = int(secs)
+    return f"{secs // 60} min" if secs % 60 == 0 else f"{secs} s"
+
+
+def close_task(data: Path, env: dict, state: dict, payload: dict, now: float, end: str) -> None:
+    """Append the task's log line once and mark it logged. `end`: done | interrupted | error | cut."""
+    task = state.get("task")
+    if not task or task.get("logged"):
+        return
+    finish = now if end in ("done", "cut", "error") else (task.get("last_stop") or now)
+    elapsed = finish - task["start"]
+    overrun = max(0.0, finish - task["deadline"])
+    append_log(log_path(data, env), {
+        "v": 1, "session": payload.get("session_id"), "task": task["id"], "ts": round(now),
+        "project": project_id(data, payload.get("cwd", "")), "mode": task["mode"],
+        "deadline_s": round(task["deadline"] - task["start"]), "elapsed_s": round(elapsed),
+        "on_time": overrun <= 60, "overrun_s": round(overrun),
+        "tool_calls": None, "after_deadline_calls": None, "estimate_calls": None, "end": end, "model": None,
+    })
+    task["logged"] = True
+
+
+def _user_prompt(payload: dict, now: float, data: Path, env: dict) -> dict | None:
+    session = payload.get("session_id", "")
+    prompt = (payload.get("prompt") or "").strip()
+    if prompt.startswith(WAKEUPS):
+        return None
+    state = load_state(data, session)
+    m = CMD.match(prompt)
+    if not m:  # an ordinary prompt ends any running task (the Esc case) and starts no deadline
+        if state.get("task"):
+            close_task(data, env, state, payload, now, "interrupted")
+            state["task"] = None
+            save_state(data, session, state)
+        return None
+
+    raw = (m[1] or "").strip()
+    first, _, tail = raw.partition(" ")
+    secs = parse_time(first)
+    rest = tail.strip() if secs else raw
+    if not secs:
+        secs = parse_time(env.get("GREG_DEADLINE", ""))
+    if not secs or not rest:
+        return {"decision": "block", "reason": USAGE, "suppressOriginalPrompt": True}
+
+    if state.get("task"):
+        close_task(data, env, state, payload, now, "interrupted")
+    mode = _mode(env)
+    task = {"id": secrets.token_hex(6), "start": now, "deadline": now + secs, "mode": mode,
+            "last_stop": None, "logged": False}
+    save_state(data, session, {"task": task, "last_task": task["id"]})
+    if mode == "off":
+        return None
+    ctx = f"Greg deadline {_clock(task['deadline'])} (local), {_span(secs)} after start."
+    if mode == "stop":
+        ctx += f" Tool calls after {_clock(task['deadline'])} are refused."
+    return {"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": ctx}}
+
+
+def handle(event: str, payload: dict, now: float, data: Path, env: dict) -> dict | None:
+    if event == "UserPromptSubmit":
+        return _user_prompt(payload, now, data, env)
+    return None
+
+
+def main() -> None:
+    event = sys.argv[1] if len(sys.argv) > 1 else "?"
+    data = Path(os.environ.get("CLAUDE_PLUGIN_DATA") or Path.home() / ".claude/plugins/data/deadline-greg")
+    try:
+        out = handle(event, json.loads(sys.stdin.read()), time.time(), data, dict(os.environ))
+        if out:
+            print(json.dumps(out))
+    except Exception as e:  # fail open: the session must never break because of Greg
+        try:
+            data.mkdir(parents=True, exist_ok=True)
+            with open(data / "errors", "a") as f:
+                f.write(f"{round(time.time())} {event} {type(e).__name__}\n")
+        except OSError:
+            pass
+
+
+if __name__ == "__main__":
+    main()
