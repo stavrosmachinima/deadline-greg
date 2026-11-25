@@ -9,6 +9,7 @@ import json
 import os
 import re
 import secrets
+import statistics
 import sys
 import time
 from datetime import datetime
@@ -169,6 +170,52 @@ def _stop_line(line: dict) -> str:
     return f"Greg: {took}, {verdict}. Was it done? /greg yes | partly | no"
 
 
+VERDICTS = ("yes", "partly", "no")
+
+
+def _block(reason: str) -> dict:
+    """Handled by the hook: no model turn. suppressOriginalPrompt hides the line (interactive UI unchecked)."""
+    return {"decision": "block", "reason": reason, "suppressOriginalPrompt": True}
+
+
+def read_log(path: Path) -> list[dict]:
+    """Task lines, each with `verdict` merged in (last verdict line per task wins, default "unknown")."""
+    tasks, verdicts = {}, {}
+    try:
+        lines = Path(path).read_text(errors="replace").splitlines()
+    except OSError:
+        return []
+    for raw in lines:
+        try:
+            d = json.loads(raw)
+        except ValueError:
+            continue
+        if not isinstance(d, dict) or "task" not in d:
+            continue
+        if "verdict" in d:
+            verdicts[d["task"]] = d["verdict"]
+        elif "end" in d:
+            tasks[d["task"]] = d
+    return [{**t, "verdict": verdicts.get(k, "unknown")} for k, t in tasks.items()]
+
+
+def stats_text(tasks: list[dict]) -> str:
+    if not tasks:
+        return "No /greg tasks yet. Greg is waiting: /greg 10m <task>"
+    n = len(tasks)
+    on_time = sum(1 for t in tasks if t.get("on_time"))
+    v = {k: sum(1 for t in tasks if t.get("verdict") == k) for k in (*VERDICTS, "unknown")}
+    out = [f"Greg's books: {n} task{'s' * (n != 1)}, on time {round(100 * on_time / n)}%.",
+           f"Done: yes {v['yes']}, partly {v['partly']}, no {v['no']}, not judged {v['unknown']}."]
+    late = [t["overrun_s"] for t in tasks if not t.get("on_time") and t.get("overrun_s")]
+    if late:
+        out.append(f"Late ones ran over by {round(statistics.median(late))} s (median).")
+    ratios = [t["tool_calls"] / t["estimate_calls"] for t in tasks if t.get("estimate_calls") and t.get("tool_calls")]
+    if ratios:
+        out.append(f"Tool calls vs the agent's estimate: {statistics.median(ratios):.1f}x (median of {len(ratios)}).")
+    return " ".join(out)
+
+
 def _user_prompt(payload: dict, now: float, data: Path, env: dict) -> dict | None:
     session = payload.get("session_id", "")
     prompt = (payload.get("prompt") or "").strip()
@@ -184,13 +231,20 @@ def _user_prompt(payload: dict, now: float, data: Path, env: dict) -> dict | Non
         return None
 
     raw = (m[1] or "").strip()
-    first, _, tail = raw.partition(" ")
+    first, tail = (raw.split(None, 1) + ["", ""])[:2]
+    if raw in VERDICTS:
+        if not state.get("last_task"):
+            return _block("Greg checked: there's no /greg task in this session to judge.")
+        append_log(log_path(data, env), {"v": 1, "session": session, "task": state["last_task"], "verdict": raw})
+        return _block("Greg noted it.")
+    if raw == "stats":
+        return _block(stats_text(read_log(log_path(data, env))))
     secs = parse_time(first)
     rest = tail.strip() if secs else raw
     if not secs:
         secs = parse_time(env.get("GREG_DEADLINE", ""))
     if not secs or not rest:
-        return {"decision": "block", "reason": USAGE, "suppressOriginalPrompt": True}
+        return _block(USAGE)
 
     if state.get("task"):
         close_task(data, env, state, payload, now, "interrupted")

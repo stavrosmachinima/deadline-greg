@@ -272,3 +272,48 @@ def test_greg_log_env(tmp_path):
     start(tmp_path, env=env)
     run(tmp_path, "Stop", stop(), 1200, env)
     assert log_lines(tmp_path) == [] and (tmp_path / "eval.jsonl").exists()
+
+
+# Task 5
+
+
+def test_verdict(tmp_path):
+    start(tmp_path)
+    run(tmp_path, "Stop", stop(), 1200)
+    out = run(tmp_path, "UserPromptSubmit", ups("/greg partly"), 1300)
+    assert out["decision"] == "block" and out["reason"] == "Greg noted it." and out["suppressOriginalPrompt"]
+    tid = g.load_state(tmp_path, "s1")["last_task"]
+    assert log_lines(tmp_path)[-1] == {"v": 1, "session": "s1", "task": tid, "verdict": "partly"}
+    run(tmp_path, "UserPromptSubmit", ups("/greg yes"), 1310)
+    assert [t["verdict"] for t in g.read_log(tmp_path / "log.jsonl")] == ["yes"]
+    assert g.load_state(tmp_path, "s1")["task"]["logged"] is True  # a verdict leaves the task alone
+
+
+def test_verdict_without_task(tmp_path):
+    out = run(tmp_path, "UserPromptSubmit", ups("/greg yes", session="new"), 1000)
+    assert out["decision"] == "block" and "no /greg task" in out["reason"]
+    assert log_lines(tmp_path) == []
+
+
+def test_read_log_skips_bad_lines(tmp_path):
+    p = tmp_path / "log.jsonl"
+    p.write_text('{"v":1,"task":"a","end":"done"}\n{bad\n[1]\n{"v":1,"task":"a","verdict":"no"}\n')
+    assert [(t["task"], t["verdict"]) for t in g.read_log(p)] == [("a", "no")]
+    assert g.read_log(tmp_path / "missing") == []
+
+
+def test_stats(tmp_path):
+    tasks = [{"task": str(i), "on_time": i < 3, "verdict": v, "estimate_calls": 10, "tool_calls": 20,
+              "overrun_s": 0 if i < 3 else 90, "end": "done"}
+             for i, v in enumerate(["yes", "partly", "no", "unknown"])]
+    text = g.stats_text(tasks)
+    for s in ["4 tasks", "75%", "yes 1, partly 1, no 1, not judged 1", "2.0x"]:
+        assert s in text, s
+
+
+def test_stats_via_prompt(tmp_path):
+    out = run(tmp_path, "UserPromptSubmit", ups("/greg stats"), 1000)
+    assert out["decision"] == "block" and "No /greg tasks yet" in out["reason"]
+    start(tmp_path)
+    run(tmp_path, "Stop", stop(), 1200)
+    assert "1 task" in run(tmp_path, "UserPromptSubmit", ups("/greg stats"), 1300)["reason"]
