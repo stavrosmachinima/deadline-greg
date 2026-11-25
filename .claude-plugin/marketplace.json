@@ -1,5 +1,8 @@
 {
   "name": "greg",
   "owner": { "name": "stavrosmachinima" },
-  "plugins": [{ "name": "greg-eta", "source": "./mod" }]
+  "plugins": [
+    { "name": "greg-eta", "source": "./mod" },
+    { "name": "deadline-greg", "source": "./plugin", "description": "/greg 10m <task>: your agent gets a deadline, sees the clock, and can't use tools after it." }
+  ]
 }
