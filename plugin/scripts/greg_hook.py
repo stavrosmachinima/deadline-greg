@@ -31,6 +31,22 @@ def parse_time(s: str) -> int | None:
     return secs if 10 <= secs <= 8 * 3600 else None
 
 
+# ponytail: digits only, "ten minutes" / "half an hour" don't trigger. Bare "in 10 minutes" is left out on purpose:
+# "remind me in 10 minutes" / "the build finishes in 10 minutes" aren't deadlines.
+_AMOUNT = r"(\d+)\s*-?\s*(s|secs?|seconds?|m|mins?|minutes?|h|hrs?|hours?)\b"
+NL_BEFORE = re.compile(r"\b(?:you(?:'ve|\s+have)?\s+got|you(?:\s+only)?\s+have|within|in\s+under|in\s+less\s+than"
+                       r"|deadline(?:\s+of|\s+is|:)?|time\s*limit(?:\s+of|\s+is|:)?)\s+" + _AMOUNT, re.I)
+NL_AFTER = re.compile(r"\b" + _AMOUNT + r"\s+(?:deadline|time\s*limit)\b", re.I)
+NL_RULES = (" Before you start, write one line `Greg estimate: N tool calls`. End with a short report:"
+            " Done, Not done, What's left and how to finish.")
+
+
+def nl_deadline(prompt: str) -> int | None:
+    """Seconds from a plain-English deadline: 'you have 10 minutes', 'within 1h', '15-minute deadline'."""
+    m = NL_BEFORE.search(prompt) or NL_AFTER.search(prompt)
+    return parse_time(m[1] + m[2][0].lower()) if m else None
+
+
 # --- files --------------------------------------------------------------------------------------------------
 
 
@@ -223,12 +239,15 @@ def _user_prompt(payload: dict, now: float, data: Path, env: dict) -> dict | Non
         return None
     state = load_state(data, session)
     m = CMD.match(prompt)
-    if not m:  # an ordinary prompt ends any running task (the Esc case) and starts no deadline
+    secs = None if m else nl_deadline(prompt)
+    if not m and not secs:  # an ordinary prompt ends any running task (the Esc case) and starts no deadline
         if state.get("task"):
             close_task(data, env, state, payload, now, "interrupted")
             state["task"] = None
             save_state(data, session, state)
         return None
+    if not m:
+        return _start(data, env, state, payload, session, now, secs, NL_RULES)
 
     raw = (m[1] or "").strip()
     first, tail = (raw.split(None, 1) + ["", ""])[:2]
@@ -245,7 +264,11 @@ def _user_prompt(payload: dict, now: float, data: Path, env: dict) -> dict | Non
         secs = parse_time(env.get("GREG_DEADLINE", ""))
     if not secs or not rest:
         return _block(USAGE)
+    return _start(data, env, state, payload, session, now, secs, "")
 
+
+def _start(data: Path, env: dict, state: dict, payload: dict, session: str, now: float, secs: int,
+           extra: str) -> dict | None:
     if state.get("task"):
         close_task(data, env, state, payload, now, "interrupted")
     mode = _mode(env)
@@ -257,6 +280,7 @@ def _user_prompt(payload: dict, now: float, data: Path, env: dict) -> dict | Non
     ctx = f"Greg deadline {_clock(task['deadline'])} (local), {_span(secs)} after start."
     if mode == "stop":
         ctx += f" Tool calls after {_clock(task['deadline'])} are refused."
+    ctx += extra
     return {"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": ctx}}
 
 

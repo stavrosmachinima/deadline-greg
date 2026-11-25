@@ -317,3 +317,25 @@ def test_stats_via_prompt(tmp_path):
     start(tmp_path)
     run(tmp_path, "Stop", stop(), 1200)
     assert "1 task" in run(tmp_path, "UserPromptSubmit", ups("/greg stats"), 1300)["reason"]
+
+
+# Natural-language deadline
+
+
+def test_nl_deadline():
+    for p, secs in [("fix the parser, you have 10 minutes", 600), ("You've got 5 min for this", 300),
+                    ("do it within 1 hour", 3600), ("refactor this. 15-minute deadline", 900),
+                    ("deadline: 90s, summarise the log", 90), ("time limit of 2 mins", 120),
+                    ("you only have 30 seconds", 30)]:
+        assert g.nl_deadline(p) == secs, p
+    for p in ["the build takes 10 minutes", "remind me in 10 minutes", "you have 3 bugs",
+              "we have 10 months", "you have 5 seconds"]:  # 5s is under the 10s floor
+        assert g.nl_deadline(p) is None, p
+
+
+def test_nl_starts_task(tmp_path):
+    ctx = start(tmp_path, "fix the parser, you have 10 minutes")["hookSpecificOutput"]["additionalContext"]
+    assert g.load_state(tmp_path, "s1")["task"]["deadline"] == 1600
+    assert "Greg estimate: N tool calls" in ctx  # the skill isn't loaded, so the context carries its rules
+    assert start(tmp_path, "the build takes 10 minutes", now=1100) is None
+    assert g.load_state(tmp_path, "s1")["task"] is None  # plain prompt still interrupts
