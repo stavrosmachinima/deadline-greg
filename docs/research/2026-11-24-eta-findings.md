@@ -1,0 +1,209 @@
+# ETA research findings, 2026-11-24 (handoff for deadline-greg wave 2)
+
+Question asked: can the finish time of a series of LLM agent tasks be predicted reliably (not 100%, but with a high
+probability)? This note is the result and what it means for `/greg`. Recommendations are marked as such; the user
+decides.
+
+## Verdict
+
+- **Up front (before the task starts): no useful ETA**, at any target from 75% to 90%. Honest bounds come out 5-15x
+  the real time. The cause is missing information, not dice: what decides the length (how many steps the task really
+  needs) only shows up while it runs. Lowering the target shrinks the number, not the ignorance.
+- **In flight, with a known step total: usable.** After 3 of 10 steps, an 80% bound is ~2.7x the real time; at
+  halfway ~2x. This needs a denominator (how many steps in total). For one `/greg` task, that is the agent's own
+  `Greg estimate: N tool calls` line. Tested only with consecutive tasks standing in for steps, never with a real
+  declared plan.
+- **Correction to earlier claims:** the "~30x noise floor" was the extreme. Re-runs of one task differ ~2x typically
+  (arXiv 2604.22750). So the wave-2 spec's "that ceiling is noise inside each task" is wrong; it is missing
+  information at prompt time.
+
+## Numbers (author's local Claude Code transcripts)
+
+Data: 1,049 tasks (turns), 36 projects; same filters as `greg audit`; fit on the first 70% of time, test on the
+last 30%. "Cover" = how often the bound held; "x actual" = median of bound / real time. Scripts and frozen output:
+`experiments/series_eta.py` -> `experiments/results/series_eta.txt`, `experiments/lower_target.py` ->
+`experiments/results/lower_target.txt`. Reruns drift a little as transcripts grow.
+
+| When | Target | Cover | Bound x actual |
+|---|---|---|---|
+| Up front, 1 task | 90% (442 s) | 95% | 14.8x |
+| Up front, 1 task | 80% (224 s) | 91% | 7.5x |
+| Up front, 1 task | 75% (171 s) | 87% | 5.7x |
+| Up front, 1 task | typical x 2.9 (158 s) | 86% | 5.3x |
+| Up front, 10 tasks summed | 90% | 100% | 7.7x |
+| Up front, 20 tasks summed | 90% | 100% | 5.9x |
+| In flight, 3 of 10 done | 80% | 91% | 2.7x |
+| In flight, 3 of 10 done | 90% | 95% | 4.6x |
+| In flight, 5 of 10 done | 80% | 100% | 2.0x |
+
+- Point ETA (typical time) misses by 2.9x for one task, still 2.4x for 20 summed: tasks in one project share a pace
+  (log-pace correlation 0.83, 20 projects), so sums average out slower than independent tasks would.
+- At the 80% up-front figure, 2 in 3 tasks finish in under a fifth of it.
+- "Multiply the guess by the typical miss" (x2.9) lands on the 75% figure: same idea, same result.
+- In-flight method: remaining = steps left x average time per finished step x a factor fitted on history.
+- Caveats: in-flight tests rest on 22-23 series. The test period's tasks ran shorter than the fit period's (the 50%
+  figure held 72% of the time), so coverage holds only while the task mix stays similar.
+- The user's logs have 0 TodoWrite/Task calls: declared-plan data can't be mined from old logs; it has to be logged.
+
+## Ideas from the user, and the recommendation on each
+
+1. *"Target 75-80%, that's still useful."* Right for a **deadline**, not for an ETA. Recommendation: when `/greg`
+   gets no time, set the deadline to the 80% figure of this project's history (fall back to all projects when the
+   project has few tasks). A deadline only has to be safe, so the width costs little.
+2. *"We know we miss by 2.3-2.9x, so add that."* Same as (1); see the table.
+3. *"Don't predict small tasks."* You only know a task was small after it ends. Same instinct, workable form: show no
+   ETA at the start; show one only after 3+ steps, only when the agent declared a step total.
+
+## The product the user wants (stated 2026-11-24; this sets the direction)
+
+The project was never about predicting before a task starts. The vision: a Claude Code plugin, installed like
+caveman, that shows an ETA from the **first minute** of a task at ~70-75% probability, in a banner/tag at the side of
+the terminal, **refined every minute** and as steps complete.
+
+What the data says (`experiments/first_minute.py` -> `experiments/results/first_minute.txt`; only tasks still
+running at that minute; elapsed time is the only input):
+
+| Elapsed | Tasks still running | 75% "done by" | Held | Time left shown vs real, median |
+|---|---|---|---|---|
+| 1 min | 27% | 6.7 min | 81% | 5.7 vs 1.7 min (3.4x) |
+| 2 min | 17% | 9.6 min | 81% | 7.6 vs 1.9 min (3.9x) |
+| 5 min | 8% | 14.5 min | 79% | 9.5 vs 3.3 min (2.9x) |
+| 10 min | 3% | 23.2 min | 70% | 13.2 vs 6.6 min (2.3x) |
+
+- Honest: a 75% figure from elapsed time alone holds ~80%; a 70% figure held 70-75%.
+- But it is pessimistic (shows ~3-4x the real time left), the same for every task at a given minute, and it **grows**
+  as the task runs (5.7 -> 7.6 -> 9.5 -> 13.2 min left). Refreshed every minute on elapsed time alone, the banner
+  counts up. Long-tailed durations: the longer a task has run, the longer it likely has left.
+- Tool calls so far barely change it (busier and quieter tasks got similar bounds at 1 and 2 min).
+- What makes it count down is a progress signal: steps done / steps total. A TodoWrite plan is the natural one; the
+  plugin would ask the agent to keep one (the user's logs have 0 today). With a total, own pace narrows fast (series
+  stand-in above: after 3 of 10 steps the 80% bound is ~2.7x the actual, by halfway ~2x). Untested on real plans;
+  risk: agents add or drop todos mid-task, so the total moves.
+- 73% of tasks finish inside the first minute: show nothing before 60 s.
+- Banner: feasible on Claude Code 2.1.331 as a mod (a plugin with a hooks module, per the bundled plugin-authoring
+  skill): a status-line entry (`$.ui.status(text)`), a band above the prompt, or a pane beside the chat (an
+  unrequested pane seats only at 110-144+ terminal columns). Refresh on a timer (`$.clock`) and on each tool call or
+  TodoWrite. Ships from a GitHub marketplace (`/plugin install <mod> --marketplace <owner>/<repo>`). Unverified: the
+  oldest Claude Code version that runs mods, and how caveman packages itself.
+
+## Agreed design (the user agreed 2026-11-24)
+
+Display
+- One status-line entry showing only the range of time left: `ETA 2-5 min`. No step count, no percent. Low end =
+  the typical case (50%), high end = 75-80%, both measured.
+- Nothing for the first 60 s. Refreshed every minute and at every completed step.
+- Never climbs: once elapsed time passes the high end, show `running long · 8m` instead of a bigger ETA.
+- The clock pauses while Claude waits on a question (AskUserQuestion). Not on permission prompts: no hook sees
+  that wait (it runs after `tool.check`), and the history's turn durations count it too, so leaving it in matches.
+- Optimism = which percentiles the two ends use (a cautious / balanced / bold setting), never a hand-set multiplier
+  on the number. Self-tuning: log predicted vs actual per task; if the high end held well above its target, tighten
+  it (and the reverse).
+- Optional: Greg's voice in the entry.
+
+Implementation: a Claude Code mod (a plugin with a TypeScript hooks module; see the bundled plugin-authoring skill)
+- Listen: prompt submit = task start; each tool call = a step; TodoWrite = steps done / total (used inside the
+  estimate, not shown); end of turn = task end.
+- Estimate: one pure function (elapsed, steps done / total, step times, history) -> (low, high). With a plan: steps
+  left x own pace x factors fitted on history. Without: elapsed-time table from history (`experiments/first_minute.py`).
+- Show: `$.ui.status(text)`, refreshed on a `$.clock` timer and on tool calls.
+- Store: predicted vs actual per task in `$.store`; refit from it.
+- Nudge: one line added to the system prompt asking for a TodoWrite list on multi-step work, with an off switch.
+- History from day one by reading past transcripts (like `greg audit`), local only, if `$.fs` can read
+  `~/.claude/projects`.
+- Rejected: a classic statusLine script + Python hooks (users must edit settings.json; clashes with status lines they
+  already have); the agent's own ETA (agents' own intervals cover at most 47%, BAGEN).
+
+Prototype first (~half a day), then write the plan in `tasks/todo.md` and check in with the user
+1. Mod spike: a status entry updating on a timer in 2.1.331; the oldest Claude Code version that runs mods; whether
+   `$.fs` can read past transcripts.
+2. Plan spike: ~20 real tasks with the nudge. Does the TodoWrite total stay put? Rerun the own-pace check on real
+   plans. Too much drift -> ship the no-plan version with the `running long` wording.
+
+### Spike 1 results (2026-11-25): done, mod in `mod/` (`greg-eta`)
+
+- Status entry on a timer: works in 2.1.331 interactive (driven in tmux). A 97 s task showed nothing for 60 s, then
+  `ETA 2-5 min`, then `ETA 1-4 min`, cleared at the end; record written. Pessimistic as expected (done before the
+  low end). The engine drew the status entry as `⚠ greg-eta: ETA 2-5 min` (its warning glyph and our name). The
+  user prefers a clock and the bare range, so it is now a band above the prompt (`ui.render` on `AbovePrompt`,
+  text in `$.state`): `🕐 ETA 2-5 min`, verified live; the engine adds a `[-]` collapse mark at the right.
+- Oldest version: mods were added in 2.1.287 (changelog). Many mod fixes since; 2.1.331 is the only one tested.
+- `$.fs` reads `~/.claude/projects` (found via `$.session.info().transcriptPath`, no home dir guess). Newest files
+  first until 600 tasks: cold 4.3 s for 479 MB / 330 files, in the background after session start; then cached
+  per file (mtime + size) in `$.store`: 161 ms.
+- Found and fixed while testing on real runs:
+  - The nudge can't go in `prompt.compose`: a managed plugin (`cc-plugin-sec-default`) answers that event without
+    passing it down. It now rides as `prompt.submit` context beside each typed prompt.
+  - A task whose command went to the background ended its turn at 4.6 s and the wake-up turn was ignored. A
+    `<task-notification` turn now reopens the last task (idle gap paused) and updates its record, as `greg audit`
+    counts it.
+- Tests: `cd mod && claude plugin test .` (3 tests: range + never-climbs + running long + record; pause on a
+  question; wake-up continuation). A mutation check (drop the AskUserQuestion filter) fails them.
+- `/eta` prints history size, load stats and the last 8 records (shown ranges vs actual, TodoWrite done/total).
+- Not built yet, on purpose: the plan-based estimator (waits for spike 2 data), self-tuning, Greg's voice.
+
+### Spike 2 (open): needs the mod in daily use
+
+The mod already logs every TodoWrite `[active s, done, total]` per task with the nudge on. It needs ~20 real
+multi-step tasks, so it has to be installed for normal sessions: `claude plugin marketplace add <repo>` with a
+`.claude-plugin/marketplace.json` pointing at `./mod` (edits then reach sessions via `/reload-plugins`). Then: does
+the total stay put, and does own pace (steps left x pace x factor) beat the elapsed table on these records.
+
+Installed 2026-11-25: marketplace `greg` (repo root), `claude plugin install greg-eta@greg --scope user`, reading
+from `mod/`. Sessions actually run a cached copy (`~/.claude/plugins/cache/greg/greg-eta/<version>`), so every
+change needs a version bump in `plugin.json` and then `claude plugin marketplace update greg` plus
+`claude plugin update greg-eta@greg` (now 0.2.2). Options `optimism=balanced`, `nudge=true` (saved as strings; the code tests `String(nudge)`). A fresh
+`claude -p "/eta"` session loads it. The installed copy keeps its own store,
+`~/.claude/plugins/store/greg-eta_greg-*.json` (keys `hist`, `load`, `tasks`); the dev copy's `greg-eta_inline-*`
+is separate. Since the 2026-11-25 review each record is its own key `task:<startMs>:<session id>` (parallel
+sessions dropped each other's under one shared list); the 12 earlier records stay in the old `tasks` key, so the
+analysis reads both keys in both files. Records now carry `session` and `asked`.
+
+Todo tools (2026-11-25): this build offers no TodoWrite or Task tools by default (0 calls since Nov 1). Setting
+`CLAUDE_CODE_ENABLE_TODO_TOOLS=1` (now in `~/.claude/settings.json` `env`) brings back TaskCreate/TaskUpdate/TaskGet/TaskList,
+as deferred tools behind ToolSearch. The per-prompt nudge is gone (the user's call: "I want it standard always").
+A standing instruction now goes in once per session, the way ponytail does it: a classic `SessionStart` command
+hook in `mod/hooks/hooks.json` (startup|resume|clear|compact). `prompt.context` and `prompt.compose` are no use
+here: `cc-plugin-sec-default` bypasses both for user-tier plugins (debug log: `prompt.context bypassed`). The
+`nudge` option still turns it off (`CLAUDE_PLUGIN_OPTION_NUDGE`, checked live both ways). Each
+TaskCreate/TaskUpdate adds a `todos` snapshot `[active s, done, total]`. Counts are per session, like the Task
+list, so a plan made in one prompt and finished in the next reads right. `/clear` gives a new session id (and Task list) without `session.start`, so the counts reset on a changed id in `turn.start`. Verified live: `[2,0,1] ... [6,2,2]`. Spike 2 finding to report: how often Claude
+calls them on multi-step tasks (records with todos ÷ records with, say, 5+ tools and 60+ s active). Progress: `/eta` prints the
+record count. The analysis comes when about 20 records exist with todos
+and at least 60 s active. Drop the short `-p` smoke-test records.
+
+Also
+- The deadline spec (2026-11-24) becomes optional or a later layer; the default-deadline idea (80% figure) belongs
+  there.
+- No up-front ETA anywhere.
+
+## Out of date in the repo
+
+- `docs/superpowers/specs/2026-11-24-greg-deadline-plugin-design.md` lines 8-10: "that ceiling is noise inside each
+  task, not weak methods" -> missing information at prompt time (see Verdict).
+- Same spec, line 19-20: "Nobody publishes this" -> arXiv 2611.21614 (below) measured budget enforcement vs placebo.
+  It covers token caps on open models, not wall-clock deadlines in Claude Code, so a narrower claim may still hold.
+  It is also a risk for "Greg beats a plain timeout".
+- Same spec, Non-goals line 47 ("ETA prediction work of any kind beyond logging the agent's own estimate") and flow
+  step 1 ("Bad or missing time -> block with the usage line"): both change if the recommendations above are taken.
+- `docs/post/i-timed-1000-agent-tasks.md` line 79 and `README.md` line 72 ("If the finish time can't be predicted"):
+  true up front; consider "can't be predicted before it starts".
+
+## Sources (papers and claude-eta opened and checked 2026-11-24)
+
+- [arXiv 2604.22750](https://arxiv.org/abs/2604.22750): re-runs of one SWE-bench task, priciest ~2x the cheapest
+  typically, up to 30x at the extreme; agent self-prediction correlates up to 0.39 and underestimates.
+- [TokenCast, arXiv 2609.35760](https://arxiv.org/abs/2609.35760): 90% interval covers 82.0% at task start,
+  89.8-92.8% in flight.
+- [BAGEN, arXiv 2606.00198](https://arxiv.org/abs/2606.00198): agents' own intervals cover at most 47%; stopping
+  early saves 28-64% tokens on failed runs.
+- [arXiv 2604.00010](https://arxiv.org/abs/2604.00010): pre-task time estimates overshoot 4-7x (5-10x agentic).
+- [Scout, arXiv 2611.09028](https://arxiv.org/abs/2611.09028): output length "depends mostly on the problem".
+- [arXiv 2511.00197](https://arxiv.org/abs/2511.00197): failed trajectories are longer and more variable.
+- [arXiv 2611.21614](https://arxiv.org/abs/2611.21614): 5,835 runs, placebo-controlled; enforcing a token cap cut
+  resolution by 20.0 points; disclosing the budget never helped beyond placebo.
+- [On the Clock, arXiv 2610.10833](https://arxiv.org/abs/2610.10833): harness-fed time plus enforcement worked
+  without performance loss (small Qwen models only).
+- [AgentTime, arXiv 2610.09944](https://arxiv.org/abs/2610.09944): forecasts overestimate natural runtimes.
+- claude-eta (GitHub README): publishes median error 70-95% and 80%-interval coverage of 75-80%.
+- Mechanism prior art (no published eval; from the earlier reviewer research, not re-checked here): Redline (`/redline 10m $5`), brewtools agent-deadline, Agent SDK
+  `maxTurns` / `maxBudgetUsd`.

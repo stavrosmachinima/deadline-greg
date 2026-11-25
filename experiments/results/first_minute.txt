@@ -1,0 +1,33 @@
+# experiments/first_minute.py, run 2026-11-24 on the author's local Claude Code transcripts
+tasks: fit 737, test 316; median task 43s
+
+AT 60s: 27% of tasks still running (fit 352, test 86)
+  70% 'done by' = 5.5m total: held 74%, time left shown 4.5m vs real left median 1.7m, shown/real left median 2.7x
+     narrowest 70% range of total 62s-5.5m (5.4x), held 73%
+  75% 'done by' = 6.7m total: held 81%, time left shown 5.7m vs real left median 1.7m, shown/real left median 3.4x
+     narrowest 75% range of total 62s-6.7m (6.5x), held 79%
+  75% by calls so far (few calls, <= or > 5): done by 6.2m, held 81% (test 63), shown/real left 3.2x
+  75% by calls so far (many calls, <= or > 5): done by 7.4m, held 74% (test 23), shown/real left 3.8x
+
+AT 2.0m: 17% of tasks still running (fit 222, test 53)
+  70% 'done by' = 8.1m total: held 74%, time left shown 6.1m vs real left median 1.9m, shown/real left median 3.2x
+     narrowest 70% range of total 2.1m-8.3m (3.9x), held 74%
+  75% 'done by' = 9.6m total: held 81%, time left shown 7.6m vs real left median 1.9m, shown/real left median 3.9x
+     narrowest 75% range of total 2.0m-9.4m (4.7x), held 81%
+  75% by calls so far (few calls, <= or > 8): done by 10.5m, held 82% (test 40), shown/real left 4.0x
+  75% by calls so far (many calls, <= or > 8): done by 8.8m, held 69% (test 13), shown/real left 3.5x
+
+AT 5.0m: 8% of tasks still running (fit 114, test 24)
+  70% 'done by' = 13.7m total: held 75%, time left shown 8.7m vs real left median 3.3m, shown/real left median 2.6x
+     narrowest 70% range of total 5.0m-13.2m (2.6x), held 62%
+  75% 'done by' = 14.5m total: held 79%, time left shown 9.5m vs real left median 3.3m, shown/real left median 2.9x
+     narrowest 75% range of total 5.3m-14.9m (2.8x), held 79%
+  75% by calls so far (few calls, <= or > 16): done by 13.9m, held 76% (test 17), shown/real left 2.7x
+  75% by calls so far (many calls, <= or > 16): done by 16.1m, held 71% (test 7), shown/real left 2.8x
+
+AT 10.0m: 3% of tasks still running (fit 52, test 10)
+  70% 'done by' = 20.5m total: held 70%, time left shown 10.5m vs real left median 6.6m, shown/real left median 1.9x
+     narrowest 70% range of total 10.1m-19.0m (1.9x), held 50%
+  75% 'done by' = 23.2m total: held 70%, time left shown 13.2m vs real left median 6.6m, shown/real left median 2.3x
+     narrowest 75% range of total 10.1m-21.4m (2.1x), held 70%
+  75% by calls so far (few calls, <= or > 32): done by 24.2m, held 62% (test 8), shown/real left 3.8x

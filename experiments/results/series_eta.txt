@@ -1,0 +1,57 @@
+# experiments/series_eta.py, run 2026-11-24 on the author's local Claude Code transcripts
+
+## python3 experiments/series_eta.py project
+series = consecutive tasks within one project
+turns 1049  sessions 36  calibration turns 734
+
+UP FRONT: total of N consecutive tasks (goal: 90% bound covers 90%)
+ N  test | point ETA off by | iid 90% bound: cover  bound/actual | real-window 90% bound: cover  bound/actual | p90/p50
+     (spread p90/p50 of sums: if tasks were independent 8.3x, real windows 8.1x)
+ 1   315 |      2.9x       |          95%      14.8x    |                 95%      14.8x    |   8.1x
+     (spread p90/p50 of sums: if tasks were independent 3.8x, real windows 4.9x)
+ 3    96 |      3.3x       |          96%      11.8x    |                 96%      13.1x    |   4.9x
+     (spread p90/p50 of sums: if tasks were independent 2.8x, real windows 3.8x)
+ 5    55 |      3.1x       |          96%       8.9x    |                 96%      10.6x    |   3.8x
+     (spread p90/p50 of sums: if tasks were independent 2.3x, real windows 2.7x)
+10    23 |      2.8x       |         100%       7.1x    |                100%       7.7x    |   2.7x
+     (spread p90/p50 of sums: if tasks were independent 1.9x, real windows 2.5x)
+20     9 |      2.4x       |         100%       4.9x    |                100%       5.9x    |   2.5x
+30  too few (cal 413, test 3)
+
+IN FLIGHT, N=10 (test series 23): k tasks done, predict the total
+ k | history only: off by  cover  bound/actual | own pace (k done x calibrated factor): off by  cover  bound/actual
+ 1 |               2.5x   100%       7.0x    |                                     2.6x    91%      12.8x
+ 3 |               2.4x   100%       6.0x    |                                     1.4x    96%       4.4x
+ 5 |               1.8x   100%       4.9x    |                                     1.3x   100%       3.0x
+ 8 |               1.2x   100%       2.7x    |                                     1.1x    91%       1.6x
+
+IN FLIGHT, N=20 (test series 9): k tasks done, predict the total
+ k | history only: off by  cover  bound/actual | own pace (k done x calibrated factor): off by  cover  bound/actual
+ 1 |               2.2x   100%       5.7x    |                                     4.2x    78%      17.1x
+ 3 |               2.3x   100%       5.2x    |                                     1.4x    89%       3.5x
+10 |               1.7x   100%       3.5x    |                                     1.1x    89%       2.1x
+18 |               1.1x   100%       1.7x    |                                     1.0x   100%       1.3x
+
+corr(log mean task time, first half vs second half), projects with 6+ tasks, n=20: 0.83
+
+## python3 experiments/series_eta.py session
+series = consecutive tasks within one session
+turns 1049  sessions 435  calibration turns 734
+
+UP FRONT: total of N consecutive tasks (goal: 90% bound covers 90%)
+ N  test | point ETA off by | iid 90% bound: cover  bound/actual | real-window 90% bound: cover  bound/actual | p90/p50
+     (spread p90/p50 of sums: if tasks were independent 8.3x, real windows 8.1x)
+ 1   315 |      2.9x       |          95%      15.1x    |                 95%      14.8x    |   8.1x
+     (spread p90/p50 of sums: if tasks were independent 3.7x, real windows 4.2x)
+ 3    46 |      2.4x       |          89%       5.3x    |                 93%       6.9x    |   4.2x
+     (spread p90/p50 of sums: if tasks were independent 2.8x, real windows 3.5x)
+ 5    20 |      2.1x       |          90%       3.5x    |                100%       4.8x    |   3.5x
+10  too few (cal 20, test 4)
+20  too few (cal 0, test 0)
+30  too few (cal 0, test 0)
+
+IN FLIGHT, N=10: too few (cal 20, test 4)
+
+IN FLIGHT, N=20: too few (cal 0, test 0)
+
+corr(log mean task time, first half vs second half), sessions with 6+ tasks, n=43: 0.26

@@ -1,0 +1,17 @@
+# experiments/lower_target.py, run 2026-11-24 on the author's local Claude Code transcripts
+SINGLE TASK up front (test 316), median 55s
+  p50 = 55s              cover  72%  bound/actual median   1.8x  share with bound >5x actual  27%
+  p75 = 171s             cover  87%  bound/actual median   5.7x  share with bound >5x actual  57%
+  p80 = 224s             cover  91%  bound/actual median   7.5x  share with bound >5x actual  66%
+  p90 = 442s             cover  95%  bound/actual median  14.8x  share with bound >5x actual  81%
+  median x2.9 = 158s     cover  86%  bound/actual median   5.3x  share with bound >5x actual  55%
+IN FLIGHT, 3 of 10 steps done, own pace (test 22)
+  p50                    cover  59%  bound/actual median   1.1x  share with bound >5x actual   0%
+  p75                    cover  82%  bound/actual median   2.2x  share with bound >5x actual   5%
+  p80                    cover  91%  bound/actual median   2.7x  share with bound >5x actual   9%
+  p90                    cover  95%  bound/actual median   4.6x  share with bound >5x actual  45%
+IN FLIGHT, 5 of 10 steps done, own pace (test 22)
+  p50                    cover  55%  bound/actual median   1.1x  share with bound >5x actual   0%
+  p75                    cover  95%  bound/actual median   1.9x  share with bound >5x actual   0%
+  p80                    cover 100%  bound/actual median   2.0x  share with bound >5x actual   0%
+  p90                    cover 100%  bound/actual median   3.2x  share with bound >5x actual   5%
