@@ -1,0 +1,17 @@
+{
+  "modules": ["./register.tsx"],
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ \"$CLAUDE_PLUGIN_OPTION_NUDGE\" = false ] || echo 'Track every task with more than one step: create the steps with TaskCreate at the start and mark each completed with TaskUpdate as you finish it. Always do this for long tasks.'",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

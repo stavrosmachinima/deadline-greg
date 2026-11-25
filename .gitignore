@@ -33,3 +33,4 @@ data/calibration.json
 # hyperframes tool state: holds absolute local paths
 brag-output/composition/.hyperframes/
 greg/uv.lock
+mod/.claude-plugin/types/

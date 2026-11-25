@@ -1,0 +1,130 @@
+import { expect, mock, test } from 'claude-code/testing'
+
+// 40 tasks of 90, 100, ..., 480 s, plus one asked and one interrupted task that must be filtered out.
+const T0 = Date.parse('2026-11-01T00:00:00Z')
+const iso = (s: number) => new Date(T0 + s * 1000).toISOString()
+const user = (s: number, content: unknown) => JSON.stringify({ type: 'user', timestamp: iso(s), message: { role: 'user', content } })
+const asst = (s: number, content: unknown[] = [{ type: 'text', text: 'ok' }]) => JSON.stringify({ type: 'assistant', timestamp: iso(s), message: { content } })
+const lines: string[] = []
+for (let i = 0; i < 40; i++) lines.push(user(i * 1000, 'task'), asst(i * 1000 + 90 + 10 * i))
+lines.push(user(50_000, 'asked'), asst(50_020, [{ type: 'tool_use', name: 'AskUserQuestion', input: {} }]), asst(50_300))
+lines.push(user(60_000, 'cut'), asst(60_300), user(60_301, '[Request interrupted by user]'))
+lines.push(user(70_000, 'last'), asst(70_000 + 90))  // makes 41 kept tasks; 90 s again
+const TRANSCRIPT = lines.join('\n') + '\n'
+
+function world(on: any) {
+  const clock = mock.clock(on, { now: 0 })
+  const store: Record<string, unknown> = {}
+  on('store.get', (_: any, e: any) => ({ value: store[e.key] }))
+  on('store.set', (_: any, e: any) => { store[e.key] = e.value; return { value: undefined } })
+  on('store.delete', (_: any, e: any) => { delete store[e.key]; return { value: undefined } })
+  on('store.keys', () => ({ value: Object.keys(store) }))
+  const ids = { session: 's1' }
+  on('session.id', () => ({ value: ids.session }))
+  on('tool.check', () => ({ decision: 'allow' }))
+  on('session.info', () => ({ value: { transcriptPath: '/p/proj/s.jsonl' } }))
+  on('fs.list', (_: any, e: any) => ({
+    value: e.path === '/p'
+      ? [{ name: 'proj', kind: 'dir', size: 0, mtimeMs: 0, isLink: false }]
+      : [{ name: 's.jsonl', kind: 'file', size: TRANSCRIPT.length, mtimeMs: 1, isLink: false }],
+  }))
+  on('fs.read', (_: any, e: any) => ({ value: TRANSCRIPT.slice(e.offset ?? 0, (e.offset ?? 0) + (e.length ?? TRANSCRIPT.length)) }))
+  on('command.register', () => ({ value: { command: 'eta' } }))
+  on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
+  on('turn.start', (_: any, e: any) => ({ turnId: e.turnId }))
+  on('turn.complete', () => ({ text: '' }))
+  const records = () => Object.keys(store).filter(k => k.startsWith('task:')).map(k => store[k] as any)
+  return { clock, store, records, ids }
+}
+
+const BAND = {
+  plugin: 'greg-eta', component: 'AbovePrompt', surface: 'terminal',
+  props: { hasSurvey: false, isCollapsed: false, isWorking: true, maxRows: 5, bodyColumns: 80, scroll: { offset: 0, bodyRows: 5 }, view: {}, rows: [] },
+} as const
+
+/** The band's text, or undefined when the mod draws nothing of its own. */
+async function band($: any): Promise<string | undefined> {
+  const ui = await $.ui.mount(BAND)
+  const t = await ui.find({ type: 'Text', text: /ETA|running/ })
+  await ui.unmount()
+  return t?.text
+}
+
+test('range from history, never climbs, then running long; task logged', async ($, on) => {
+  const { clock, store, records, ids } = world(on)
+  on('tool.call', () => ({ result: {} }))
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await clock.settle()
+  expect((store.load as any).tasks).toBe(41)
+
+  await $.turn.start({ text: 'do it', turnId: 't1' })
+  await clock.advance(50_000)
+  expect(await band($)).toBe(undefined)        // nothing in the first minute
+  await clock.advance(10_000)                  // 60 s: all 41 tasks > 60 s; median 280, 75% 390
+  expect(await band($)).toBe('🕐 ETA 4-6 min')
+  await clock.advance(140_000)                 // 200 s: fresh bounds are higher (350/420) but must not climb
+  expect(await band($)).toBe('🕐 ETA 1-3 min')
+  for (const [i, input] of [{ subject: 'a' }, { subject: 'b' }, { subject: 'c' }, { taskId: '3', status: 'deleted' }, { taskId: '1', status: 'completed' }].entries())
+    await $.tool.check({ tool: 'subject' in input ? 'TaskCreate' : 'TaskUpdate', input, tool_use_id: `t${i}` } as any)
+  await $.tool.check({ tool: 'Bash', input: {}, tool_use_id: 'u2', agentId: 'sub' } as any)  // a subagent's call: not counted
+  await $.tool.check({ tool: 'Bash', input: {} } as any)                                   // a query, not a call: not counted
+  await clock.advance(200_000)                 // 400 s > 390
+  expect(await band($)).toBe('🕐 running long · 7m')
+
+  await $.turn.complete({ answer: 'done', durationMs: 0, isAborted: false, turnId: 't1', reason: 'answer' })
+  expect(await band($)).toBe(undefined)
+  // A later prompt finishes a step the first one planned: counts carry over within the session.
+  await $.turn.start({ text: 'continue', turnId: 't1b' })
+  await $.tool.check({ tool: 'TaskUpdate', input: { taskId: '2', status: 'completed' }, tool_use_id: 't9' } as any)
+  await $.turn.complete({ answer: 'done', durationMs: 0, isAborted: false, turnId: 't1b', reason: 'answer' })
+  expect(records().find(r => r.tools === 1).todos).toEqual([[0, 2, 2]])
+
+  // /clear: a new session id under the same process, no session.start; counts start over.
+  ids.session = 's2'
+  await $.turn.start({ text: 'fresh', turnId: 't1c' })
+  await $.tool.check({ tool: 'TaskCreate', input: { subject: 'x' }, tool_use_id: 't10' } as any)
+  await $.turn.complete({ answer: 'done', durationMs: 0, isAborted: false, turnId: 't1c', reason: 'answer' })
+  expect(records().find(r => r.session === 's2').todos).toEqual([[0, 0, 1]])
+
+  const rec = records().find(r => r.tools === 5)
+  expect(rec.active).toBe(400)
+  expect(rec.session).toBe('s1')
+  expect(rec.asked).toBe(false)
+  expect(rec.tools).toBe(5)
+  expect(rec.todos).toEqual([[200, 0, 1], [200, 0, 2], [200, 0, 3], [200, 0, 2], [200, 1, 2]])
+  expect(rec.bounds).toEqual({ lo: 280, hi: 390 })
+})
+
+test('the clock pauses while Claude waits on a question', async ($, on) => {
+  const { clock, store, records } = world(on)
+  on('tool.call', async () => { await clock.advance(300_000); return { result: {} } })  // the person takes 5 min
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await clock.settle()
+  await $.turn.start({ text: 'ask me', turnId: 't2' })
+  await clock.advance(20_000)
+  await $.tool.call({ tool: 'AskUserQuestion', questions: [] } as any)
+  await clock.advance(10_000)
+  await $.turn.complete({ answer: 'done', durationMs: 0, isAborted: false, turnId: 't2', reason: 'answer' })
+  const rec = records()[0]
+  expect(rec.asked).toBe(true)
+  expect(rec.active).toBe(30)
+  expect(rec.paused).toBe(300)
+})
+
+test('a background job waking Claude continues the task, idle time paused', async ($, on) => {
+  const { clock, store, records } = world(on)
+  on('tool.call', () => ({ result: {} }))
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await clock.settle()
+  await $.turn.start({ text: 'run it in the background', turnId: 't3' })
+  await clock.advance(5_000)
+  await $.turn.complete({ answer: 'started', durationMs: 0, isAborted: false, turnId: 't3', reason: 'answer' })
+  await clock.advance(120_000)                 // the job runs, Claude idle
+  await $.turn.start({ text: '', turnId: 't4' })  // the engine starts a wake-up turn with no typed text
+  await clock.advance(10_000)
+  await $.turn.complete({ answer: 'ok', durationMs: 0, isAborted: false, turnId: 't4', reason: 'answer' })
+  const tasks = records()
+  expect(tasks.length).toBe(1)
+  expect(tasks[0].active).toBe(15)
+  expect(tasks[0].paused).toBe(120)
+})

@@ -1,0 +1,25 @@
+{
+  "name": "greg-eta",
+  "version": "0.2.2",
+  "description": "Shows a time-left range for the running task above the prompt, from your own task history.",
+  "userConfig": {
+    "optimism": {
+      "type": "string",
+      "title": "Optimism",
+      "description": "Which percentile the high end of the range uses: cautious 80%, balanced 75%, bold 70%.",
+      "default": "balanced",
+      "options": [
+        "cautious",
+        "balanced",
+        "bold"
+      ]
+    },
+    "nudge": {
+      "type": "boolean",
+      "title": "Ask Claude to track steps",
+      "description": "Adds a standing instruction, once per conversation, to track every multi-step task with TaskCreate/TaskUpdate (needs CLAUDE_CODE_ENABLE_TODO_TOOLS=1). The steps are recorded for a later estimator.",
+      "default": true
+    }
+  },
+  "types": "./types/index.d.ts"
+}

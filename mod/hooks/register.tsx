@@ -1,0 +1,215 @@
+import { atom, read, update } from 'claude-code'
+import type { Register } from 'claude-code'
+import { HIGH_P, status, taskDurations } from './eta'
+
+const CHUNK = 4 * 1024 * 1024  // $.fs.read's per-call ceiling
+const HISTORY_TARGET = 600     // newest tasks to keep; ponytail: newest-first cap, add per-project history if the mix matters
+const KEEP_TASKS = 1000        // own records kept in $.store
+
+// The standing instruction to track steps is a classic SessionStart hook in hooks.json: a managed plugin bypasses
+// prompt.context and prompt.compose for user plugins.
+
+type Task = {
+  startMs: number
+  pausedMs: number
+  waiting: number            // permission checks / questions open right now
+  waitSince: number
+  tools: number
+  asked: boolean             // an AskUserQuestion ran: the history filter drops such tasks
+  todos: [number, number, number][]  // [active s, done, total] at each TaskCreate / TaskUpdate
+  shownLog: [number, string][]       // [active s, text] each time the text changed
+  shown: { lo: number; hi: number } | null
+  text: string | undefined
+}
+
+// ponytail: module state is lost on a hot reload (a running task loses its ETA until the next prompt); move to $.state if that bites
+const band = atom({ plugin: 'greg-eta', key: 'text' } as const, null)
+
+async function show($: any, text: string | undefined) {
+  await update($, band, () => text ?? null)
+}
+
+let hiP = 0.75
+let history: number[] = []
+let sid = ''
+// The Task list belongs to the session, not to one prompt: a plan made in one task is finished in the next.
+let created = 0                      // TaskCreate calls this session, less deletes
+let completed = new Set<string>()    // step ids marked completed this session
+let task: Task | null = null
+let last: (Task & { endMs: number }) | null = null  // the task a background job's wake-up turn continues
+
+function activeS(now: number): number {
+  return task ? (now - task.startMs - task.pausedMs - (task.waiting ? now - task.waitSince : 0)) / 1000 : 0
+}
+
+async function refresh($: any) {
+  if (!task || task.waiting) return  // a paused clock keeps what it showed
+  const t = activeS(await $.clock.now())
+  const r = status(t, history, task.shown, hiP)
+  task.shown = r.shown
+  if (r.text !== task.text) {
+    task.text = r.text
+    task.shownLog.push([Math.round(t), r.text ?? ''])
+    await show($, r.text)
+  }
+}
+
+async function readLines($: any, path: string, size: number): Promise<string[]> {
+  const lines: string[] = []
+  let carry = ''
+  for (let off = 0; off < size; off += CHUNK) {
+    const parts = (carry + await $.fs.read(path, { offset: off, length: Math.min(CHUNK, size - off) })).split('\n')
+    carry = parts.pop() ?? ''
+    lines.push(...parts)
+  }
+  lines.push(carry)
+  return lines
+}
+
+/** Task durations from the newest transcripts, cached per file in $.store by mtime and size. */
+async function loadHistory($: any) {
+  const t0 = await $.clock.now()
+  const { transcriptPath } = await $.session.info()
+  if (!transcriptPath) return
+  const root = transcriptPath.split('/').slice(0, -2).join('/')
+  const files: { path: string; m: number; s: number }[] = []
+  for (const dir of await $.fs.list(root)) {
+    if (dir.kind !== 'dir') continue
+    for (const f of await $.fs.list(`${root}/${dir.name}`).catch(() => []))
+      if (f.kind === 'file' && f.name.endsWith('.jsonl'))
+        files.push({ path: `${root}/${dir.name}/${f.name}`, m: f.mtimeMs, s: f.size })
+  }
+  files.sort((a, b) => b.m - a.m)
+  const old = ((await $.store.get('hist')) ?? {}) as Record<string, { m: number; s: number; d: number[] }>
+  const cache: typeof old = {}
+  const durs: number[] = []
+  let parsed = 0, bytes = 0
+  for (const f of files) {
+    if (durs.length >= HISTORY_TARGET) break
+    let hit = old[f.path]
+    if (!hit || hit.m !== f.m || hit.s !== f.s) {
+      hit = { m: f.m, s: f.s, d: taskDurations(await readLines($, f.path, f.s)) }
+      parsed++; bytes += f.s
+    }
+    cache[f.path] = hit
+    durs.push(...hit.d)
+  }
+  history = durs
+  await $.store.set('hist', cache)
+  await $.store.set('load', { ms: (await $.clock.now()) - t0, files: Object.keys(cache).length, parsed, mb: Math.round(bytes / 1e6), tasks: durs.length })
+}
+
+async function startHistory($: any) {
+  try { await loadHistory($) } catch (err) { await $.store.set('loadError', String(err)) }
+}
+
+// The clock stops while Claude waits on a question. Permission prompts are not paused: they run inside the
+// engine after tool.check, and the history's turn durations count them too.
+async function paused($: any, run: () => Promise<any>) {
+  const tk = task
+  if (!tk) return run()
+  if (tk.waiting++ === 0) tk.waitSince = await $.clock.now()
+  try { return await run() } finally {
+    if (--tk.waiting === 0) tk.pausedMs += (await $.clock.now()) - tk.waitSince
+  }
+}
+
+async function finish($: any, reason: string) {
+  const now = await $.clock.now()
+  const done = Object.assign(task!, { endMs: now }), active = activeS(now)
+  task = null
+  last = done
+  await show($, undefined)
+  const rec = {
+    at: done.startMs, active: Math.round(active * 10) / 10, wall: (now - done.startMs) / 1000,
+    paused: done.pausedMs / 1000, tools: done.tools, todos: done.todos, shown: done.shownLog, bounds: done.shown,
+    asked: done.asked, reason, hiP, session: sid,
+  }
+  // ponytail: one key per record; store.set locks and merges one key, so parallel sessions can't drop each other's.
+  // A continued task reuses its key. The old 'tasks' key (records before 2026-11-25) is left as it is.
+  await $.store.set(`task:${done.startMs}:${sid}`, rec)
+  const keys = await taskKeys($)
+  for (const k of keys.slice(0, -KEEP_TASKS)) await $.store.delete(k)
+}
+
+async function taskKeys($: any): Promise<string[]> {
+  return ((await $.store.keys()) as string[]).filter(k => k.startsWith('task:'))
+    .sort((a, b) => Number(a.split(':')[1]) - Number(b.split(':')[1]))
+}
+
+async function report($: any) {
+  const load = await $.store.get('load'), err = await $.store.get('loadError')
+  const keys = await taskKeys($)
+  const last = (await Promise.all(keys.slice(-8).map(k => $.store.get(k)))).map((t: any) =>
+    `${new Date(t.at).toISOString().slice(5, 16)}  ${(t.active / 60).toFixed(1)}m active, ${t.tools} tools, ` +
+    `todos ${t.todos.map((x: number[]) => `${x[1]}/${x[2]}`).join(' ') || '-'}, ` +
+    `shown: ${t.shown.map((x: any[]) => x[1]).filter(Boolean).join(' > ') || '-'}`)
+  return { text: [`history: ${history.length} tasks; load ${JSON.stringify(load ?? null)}${err ? `; error ${err}` : ''}`,
+    `own records: ${keys.length}`, ...last].join('\n') }
+}
+
+export const register: Register = (on, options) => {
+  hiP = HIGH_P[String(options.optimism)] ?? 0.75
+
+  on('session.start', async ($, e, next) => {
+    await show($, undefined)  // $.state outlives a hot reload, the task in module state does not
+    await $.command.register({ name: 'eta', description: 'greg-eta: history size and the last tasks, predicted vs actual' })
+    $.clock.after(0, () => { void startHistory($) })
+    $.clock.every(10_000, () => { void refresh($) })
+    return next(e)
+  })
+
+  on('turn.start', async ($, e, next) => {
+    if (e.agentId !== undefined) return next(e)
+    const now = await $.clock.now()
+    if (!e.text.trim() || e.text.startsWith('<task-notification')) {
+      // No typed prompt: a background job woke Claude. Same task as greg audit counts it, the idle gap paused.
+      if (!task && last) { task = last; task.pausedMs += now - last.endMs; task.text = undefined }
+    } else {
+      await show($, undefined)
+      // /clear swaps the session id (and its Task list) with no session.start, so the step counts reset here
+      const id = await $.session.id()
+      if (id !== sid) { sid = id; created = 0; completed = new Set() }
+      task = { startMs: now, pausedMs: 0, waiting: 0, waitSince: 0, tools: 0, asked: false, todos: [], shownLog: [], shown: null, text: undefined }
+    }
+    last = null
+    return next(e)
+  })
+
+  // Counted in tool.check, not tool.call: a tool.call hook that may match a tool turns off its move to the background.
+  on('tool.check', async ($, e, next) => {
+    if (task && e.tool_use_id && e.agentId === undefined) {
+      task.tools++
+      const { taskId, status } = (e.input ?? {}) as { taskId?: string; status?: string }
+      if (e.tool === 'TaskCreate') created++
+      if (e.tool === 'TaskUpdate' && taskId && status === 'completed') completed.add(taskId)
+      if (e.tool === 'TaskUpdate' && taskId && status === 'deleted') { created--; completed.delete(taskId) }
+      if (e.tool === 'TaskCreate' || e.tool === 'TaskUpdate')
+        task.todos.push([Math.round(activeS(await $.clock.now())), completed.size, created])
+      await refresh($)
+    }
+    return next(e)
+  })
+
+  on('tool.call', { tool: 'AskUserQuestion' }, ($, e, next) => {
+    if (task && e.agentId === undefined) task.asked = true
+    return paused($, () => next(e))
+  })
+
+  on('turn.complete', async ($, e, next) => {
+    const r = await next(e)
+    if (e.agentId === undefined && task) await finish($, e.reason)
+    return r
+  })
+
+  on('command.run', { command: 'eta' }, $ => report($))
+
+  // Our own row above the prompt: a status-line entry gets the engine's warning mark and our name in front.
+  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+    const text = await read($, band)
+    if (!text || e.props.hasSurvey) return next(e)
+    const { Box, Text } = $.ui.resolve(e)
+    // Right end of the band, beside the engine's [-] (its five columns at the far right are not ours to draw in)
+    return <Box width={e.props.bodyColumns} justifyContent="flex-end"><Text dimColor>🕐 {text}</Text></Box>
+  })
+}
