@@ -125,7 +125,7 @@ Prototype first (~half a day), then write the plan in `tasks/todo.md` and check 
   `ETA 2-5 min`, then `ETA 1-4 min`, cleared at the end; record written. Pessimistic as expected (done before the
   low end). The engine drew the status entry as `⚠ greg-eta: ETA 2-5 min` (its warning glyph and our name). The
   user prefers a clock and the bare range, so it is now a band above the prompt (`ui.render` on `AbovePrompt`,
-  text in `$.state`): `🕐 ETA 2-5 min`, verified live; the engine adds a `[-]` collapse mark at the right.
+  text in `$.state`): `⏳ ETA 2-5 min`, verified live; the engine adds a `[-]` collapse mark at the right.
 - Oldest version: mods were added in 2.1.287 (changelog). Many mod fixes since; 2.1.331 is the only one tested.
 - `$.fs` reads `~/.claude/projects` (found via `$.session.info().transcriptPath`, no home dir guess). Newest files
   first until 600 tasks: cold 4.3 s for 479 MB / 330 files, in the background after session start; then cached

@@ -210,6 +210,6 @@ export const register: Register = (on, options) => {
     if (!text || e.props.hasSurvey) return next(e)
     const { Box, Text } = $.ui.resolve(e)
     // Right end of the band, beside the engine's [-] (its five columns at the far right are not ours to draw in)
-    return <Box width={e.props.bodyColumns} justifyContent="flex-end"><Text dimColor>🕐 {text}</Text></Box>
+    return <Box width={e.props.bodyColumns} justifyContent="flex-end"><Text dimColor>⏳ {text}</Text></Box>
   })
 }

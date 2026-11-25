@@ -61,15 +61,15 @@ test('range from history, never climbs, then running long; task logged', async (
   await clock.advance(50_000)
   expect(await band($)).toBe(undefined)        // nothing in the first minute
   await clock.advance(10_000)                  // 60 s: all 41 tasks > 60 s; median 280, 75% 390
-  expect(await band($)).toBe('🕐 ETA 4-6 min')
+  expect(await band($)).toBe('⏳ ETA 4-6 min')
   await clock.advance(140_000)                 // 200 s: fresh bounds are higher (350/420) but must not climb
-  expect(await band($)).toBe('🕐 ETA 1-3 min')
+  expect(await band($)).toBe('⏳ ETA 1-3 min')
   for (const [i, input] of [{ subject: 'a' }, { subject: 'b' }, { subject: 'c' }, { taskId: '3', status: 'deleted' }, { taskId: '1', status: 'completed' }].entries())
     await $.tool.check({ tool: 'subject' in input ? 'TaskCreate' : 'TaskUpdate', input, tool_use_id: `t${i}` } as any)
   await $.tool.check({ tool: 'Bash', input: {}, tool_use_id: 'u2', agentId: 'sub' } as any)  // a subagent's call: not counted
   await $.tool.check({ tool: 'Bash', input: {} } as any)                                   // a query, not a call: not counted
   await clock.advance(200_000)                 // 400 s > 390
-  expect(await band($)).toBe('🕐 running long · 7m')
+  expect(await band($)).toBe('⏳ running long · 7m')
 
   await $.turn.complete({ answer: 'done', durationMs: 0, isAborted: false, turnId: 't1', reason: 'answer' })
   expect(await band($)).toBe(undefined)
