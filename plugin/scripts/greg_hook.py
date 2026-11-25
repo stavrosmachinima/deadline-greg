@@ -11,11 +11,14 @@ import re
 import secrets
 import sys
 import time
+from datetime import datetime
 from pathlib import Path
 
 MODES = ("off", "prompt", "countdown", "stop")
 WAKEUPS = ("<task-notification", "<agent-message", "<cross-session-message")  # spike 2026-11-25
 CMD = re.compile(r"^/(?:deadline-greg:)?greg(?:\s+(.*))?$", re.S)
+ALLOW_LATE = ("SubagentHandback", "TaskStop")  # denying the hand-back drops the subagent's report
+GRACE_S = 60  # the report gets a minute; past it the backstop ends the turn
 USAGE = "3pm sharp. You hear me? Usage: /greg 10m <task>  (time: 90s, 10m, 1h)."
 
 
@@ -93,22 +96,77 @@ def _span(secs: float) -> str:
     return f"{secs // 60} min" if secs % 60 == 0 else f"{secs} s"
 
 
-def close_task(data: Path, env: dict, state: dict, payload: dict, now: float, end: str) -> None:
-    """Append the task's log line once and mark it logged. `end`: done | interrupted | error | cut."""
+ESTIMATE = re.compile(r"Greg estimate:\s*(\d+)")
+
+
+def _ts(s) -> float | None:
+    try:
+        return datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp()
+    except (AttributeError, TypeError, ValueError):
+        return None
+
+
+def scan_transcript(path: Path, start: float, deadline: float) -> dict:
+    """Main-chain assistant records since `start`: tool calls, calls after the deadline, the estimate, the model."""
+    out = {"tool_calls": None, "after_deadline_calls": None, "estimate_calls": None, "model": None}
+    try:
+        f = open(path, errors="replace")
+    except (OSError, TypeError):
+        return out
+    calls = late = 0
+    with f:
+        for line in f:
+            try:
+                d = json.loads(line)
+                t = _ts(d.get("timestamp"))
+                msg = d.get("message")
+                if d.get("type") != "assistant" or d.get("isSidechain") or t is None or t < start \
+                        or not isinstance(msg, dict):
+                    continue
+                for b in msg.get("content") or []:
+                    if not isinstance(b, dict):
+                        continue
+                    if b.get("type") == "tool_use":
+                        calls += 1
+                        late += t > deadline
+                    elif b.get("type") == "text" and out["estimate_calls"] is None:
+                        m = ESTIMATE.search(b.get("text") or "")
+                        if m:
+                            out["estimate_calls"] = int(m[1])
+                out["model"] = msg.get("model") or out["model"]
+            except (ValueError, AttributeError):
+                continue
+    out.update(tool_calls=calls, after_deadline_calls=late)
+    return out
+
+
+def close_task(data: Path, env: dict, state: dict, payload: dict, now: float, end: str) -> dict | None:
+    """Append the task's log line once, mark it logged, return the line. `end`: done | interrupted | error | cut."""
     task = state.get("task")
     if not task or task.get("logged"):
-        return
+        return None
     finish = now if end in ("done", "cut", "error") else (task.get("last_stop") or now)
-    elapsed = finish - task["start"]
     overrun = max(0.0, finish - task["deadline"])
-    append_log(log_path(data, env), {
+    scan = scan_transcript(payload.get("transcript_path"), task["start"], task["deadline"])
+    line = {
         "v": 1, "session": payload.get("session_id"), "task": task["id"], "ts": round(now),
         "project": project_id(data, payload.get("cwd", "")), "mode": task["mode"],
-        "deadline_s": round(task["deadline"] - task["start"]), "elapsed_s": round(elapsed),
-        "on_time": overrun <= 60, "overrun_s": round(overrun),
-        "tool_calls": None, "after_deadline_calls": None, "estimate_calls": None, "end": end, "model": None,
-    })
+        "deadline_s": round(task["deadline"] - task["start"]), "elapsed_s": round(finish - task["start"]),
+        "on_time": overrun <= GRACE_S and not scan["after_deadline_calls"], "overrun_s": round(overrun),
+        **scan, "end": end,
+    }
+    append_log(log_path(data, env), line)
     task["logged"] = True
+    return line
+
+
+def _stop_line(line: dict) -> str:
+    e = line["elapsed_s"]
+    took = f"{e // 60}m {e % 60}s"
+    verdict = "on time" if line["on_time"] else f"late ({line['overrun_s']} s over)"
+    if line["after_deadline_calls"]:
+        verdict += f", {line['after_deadline_calls']} tool calls after the deadline"
+    return f"Greg: {took}, {verdict}. Was it done? /greg yes | partly | no"
 
 
 def _user_prompt(payload: dict, now: float, data: Path, env: dict) -> dict | None:
@@ -148,10 +206,6 @@ def _user_prompt(payload: dict, now: float, data: Path, env: dict) -> dict | Non
     return {"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": ctx}}
 
 
-ALLOW_LATE = ("SubagentHandback", "TaskStop")  # denying the hand-back drops the subagent's report
-GRACE_S = 60  # the report gets a minute; past it the backstop ends the turn
-
-
 def _countdown(task: dict, now: float) -> dict | None:
     if task["mode"] not in ("countdown", "stop"):
         return None
@@ -186,6 +240,23 @@ def handle(event: str, payload: dict, now: float, data: Path, env: dict) -> dict
         return _countdown(task, now)
     if event == "PreToolUse":
         return _pre_tool(task, state, payload, now, data, env)
+    session = payload.get("session_id", "")
+    if event == "Stop":
+        if task.get("logged"):
+            return None
+        if payload.get("background_tasks"):  # paused, not done: a background job will wake the agent
+            task["last_stop"] = now
+            save_state(data, session, state)
+            return None
+        line = close_task(data, env, state, payload, now, "done")
+        save_state(data, session, state)
+        return {"systemMessage": _stop_line(line)}
+    if event == "StopFailure":
+        close_task(data, env, state, payload, now, "error")
+        save_state(data, session, state)
+    elif event == "SessionEnd":
+        close_task(data, env, state, payload, now, "interrupted")
+        _state_path(data, session).unlink(missing_ok=True)
     return None
 
 

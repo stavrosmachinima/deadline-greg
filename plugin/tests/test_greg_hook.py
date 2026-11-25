@@ -174,3 +174,101 @@ def test_backstop(tmp_path):
 def test_no_task_no_effect(tmp_path):
     assert run(tmp_path, "PreToolUse", tool(), 1601) is None
     assert run(tmp_path, "PostToolBatch", batch(), 1601) is None
+
+
+# Task 4: transcript records shaped like greg/tests/records.py, timestamps from epoch seconds
+
+from datetime import datetime, timezone  # noqa: E402
+
+
+def at(t):
+    return datetime.fromtimestamp(t, timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
+
+
+def t_tool(t, side=False):
+    return {"type": "assistant", "timestamp": at(t), "isSidechain": side,
+            "message": {"model": "claude-x", "content": [{"type": "tool_use", "name": "Bash", "input": {}}]}}
+
+
+def t_text(t, text):
+    return {"type": "assistant", "timestamp": at(t), "message": {"model": "claude-x",
+            "content": [{"type": "text", "text": text}]}}
+
+
+def transcript(tmp_path, records):
+    p = tmp_path / "t.jsonl"
+    p.write_text("\n".join(r if isinstance(r, str) else json.dumps(r) for r in records))
+    return p
+
+
+def stop(session="s1", transcript_path="/nonexistent", bg=None):
+    return {"session_id": session, "cwd": f"/w/{SECRET}", "transcript_path": str(transcript_path),
+            "background_tasks": bg or []}
+
+
+def test_scan_transcript(tmp_path):
+    p = transcript(tmp_path, [t_tool(900), t_text(1001, "Plan.\nGreg estimate: 12 tool calls"), t_tool(1010),
+                              t_tool(1020, side=True), t_tool(1500), "{not json", t_tool(1700)])
+    assert g.scan_transcript(p, 1000, 1600) == {"tool_calls": 3, "after_deadline_calls": 1, "estimate_calls": 12,
+                                                "model": "claude-x"}
+    assert g.scan_transcript(tmp_path / "missing", 1000, 1600)["tool_calls"] is None
+
+
+def test_stop_logs_on_time(tmp_path):
+    start(tmp_path)
+    out = run(tmp_path, "Stop", stop(transcript_path=transcript(tmp_path, [t_tool(1100)])), 1500)
+    (line,) = log_lines(tmp_path)
+    assert line["on_time"] is True and line["elapsed_s"] == 500 and line["overrun_s"] == 0
+    assert line["end"] == "done" and line["tool_calls"] == 1 and len(line["project"]) == 8
+    assert "on time" in out["systemMessage"] and "/greg yes | partly | no" in out["systemMessage"]
+
+
+def test_stop_grace(tmp_path):
+    start(tmp_path)
+    run(tmp_path, "Stop", stop(), 1650)
+    start(tmp_path, session="late")
+    run(tmp_path, "Stop", stop("late"), 1700)
+    a, b = log_lines(tmp_path)
+    assert a["on_time"] is True
+    assert b["on_time"] is False and b["overrun_s"] == 100
+
+
+def test_late_tool_call_not_on_time(tmp_path):
+    start(tmp_path)
+    run(tmp_path, "Stop", stop(transcript_path=transcript(tmp_path, [t_tool(1610)])), 1620)
+    assert log_lines(tmp_path)[0]["on_time"] is False
+
+
+def test_stop_background_pending(tmp_path):
+    start(tmp_path)
+    assert run(tmp_path, "Stop", stop(bg=[{"id": "b1", "status": "running"}]), 1200) is None
+    assert log_lines(tmp_path) == [] and g.load_state(tmp_path, "s1")["task"]["last_stop"] == 1200
+
+
+def test_logged_once(tmp_path):
+    start(tmp_path)
+    run(tmp_path, "Stop", stop(), 1200)
+    run(tmp_path, "UserPromptSubmit", ups("<task-notification>\nx"), 1300)
+    assert run(tmp_path, "Stop", stop(), 1310) is None
+    run(tmp_path, "UserPromptSubmit", ups("hello"), 1400)
+    assert len(log_lines(tmp_path)) == 1
+
+
+def test_stop_failure(tmp_path):
+    start(tmp_path)
+    run(tmp_path, "StopFailure", stop(), 1200)
+    assert [x["end"] for x in log_lines(tmp_path)] == ["error"]
+
+
+def test_session_end(tmp_path):
+    start(tmp_path)
+    run(tmp_path, "SessionEnd", stop(), 1200)
+    assert [x["end"] for x in log_lines(tmp_path)] == ["interrupted"]
+    assert not g._state_path(tmp_path, "s1").exists()
+
+
+def test_greg_log_env(tmp_path):
+    env = {"GREG_LOG": str(tmp_path / "eval.jsonl")}
+    start(tmp_path, env=env)
+    run(tmp_path, "Stop", stop(), 1200, env)
+    assert log_lines(tmp_path) == [] and (tmp_path / "eval.jsonl").exists()
