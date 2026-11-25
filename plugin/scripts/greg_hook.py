@@ -163,7 +163,7 @@ def close_task(data: Path, env: dict, state: dict, payload: dict, now: float, en
 
 def _stop_line(line: dict) -> str:
     e = line["elapsed_s"]
-    took = f"{e // 60}m {e % 60}s"
+    took = f"{e // 60}m {e % 60}s" if e >= 60 else f"{e}s"
     verdict = "on time" if line["on_time"] else f"late ({line['overrun_s']} s over)"
     if line["after_deadline_calls"]:
         verdict += f", {line['after_deadline_calls']} tool calls after the deadline"
