@@ -319,6 +319,25 @@ def test_stats_via_prompt(tmp_path):
     assert "1 task" in run(tmp_path, "UserPromptSubmit", ups("/greg stats"), 1300)["reason"]
 
 
+def test_feedback(tmp_path, monkeypatch):
+    from urllib.parse import parse_qs, urlsplit
+    opened = []
+    monkeypatch.setattr(g.webbrowser, "open", opened.append)
+    start(tmp_path)
+    run(tmp_path, "Stop", stop(), 1200)
+    before = g.load_state(tmp_path, "s1")["task"]["id"]
+    out = run(tmp_path, "UserPromptSubmit", ups("/greg feedback the clock is too loud"), 1300, {"DISPLAY": ":0"})
+    url = out["reason"].splitlines()[-1]
+    assert out["decision"] == "block" and opened == [url] and url.startswith(g.ISSUES)
+    q = {k: v[0] for k, v in parse_qs(urlsplit(url).query).items()}
+    assert q["title"] == "[deadline-greg] the clock is too loud" and q["labels"] == "feedback"
+    assert "the clock is too loud" in q["body"] and "1 task" in q["body"] and "deadline-greg 0." in q["body"]
+    assert SECRET not in url and "fix it" not in q["body"]  # no cwd, no task prompt
+    assert g.load_state(tmp_path, "s1")["task"]["id"] == before  # feedback starts no deadline
+    bare = run(tmp_path, "UserPromptSubmit", ups("/greg feedback"), 1400)  # no display: printed, not opened
+    assert "What+happened" in bare["reason"] and len(opened) == 1
+
+
 # Natural-language deadline
 
 

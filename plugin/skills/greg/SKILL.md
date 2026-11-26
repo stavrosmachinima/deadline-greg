@@ -2,7 +2,7 @@
 name: greg
 description: Work on a task under a deadline set by the user with /greg <time> <task>.
 disable-model-invocation: true
-argument-hint: <time like 90s, 10m, 1h> <task>
+argument-hint: <time like 90s, 10m, 1h> <task>  | stats | feedback <text>
 ---
 
 The user set a deadline for this task. A hook already started the clock and told you the deadline; the first word
