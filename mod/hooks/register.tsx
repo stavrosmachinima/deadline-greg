@@ -19,7 +19,9 @@ type Task = {
   asked: boolean             // an AskUserQuestion ran: the history filter drops such tasks
   todos: [number, number, number][]  // [active s, done, total] at each TaskCreate / TaskUpdate
   shownLog: [number, string][]       // [active s, text] each time the text changed
-  shown: { lo: number; hi: number } | null
+  first: { lo: number; hi: number } | null  // the first range shown, logged as `bounds`
+  model?: string                     // from the task's first main request
+  effort?: string | number
   text: string | undefined
 }
 
@@ -46,8 +48,8 @@ function activeS(now: number): number {
 async function refresh($: any) {
   if (!task || task.waiting) return  // a paused clock keeps what it showed
   const t = activeS(await $.clock.now())
-  const r = status(t, history, task.shown, hiP)
-  task.shown = r.shown
+  const r = status(t, history, hiP)
+  task.first ??= r.bounds
   if (r.text !== task.text) {
     task.text = r.text
     task.shownLog.push([Math.round(t), r.text ?? ''])
@@ -123,8 +125,8 @@ async function finish($: any, reason: string) {
   await show($, undefined)
   const rec = {
     at: done.startMs, active: Math.round(active * 10) / 10, wall: (now - done.startMs) / 1000,
-    paused: done.pausedMs / 1000, tools: done.tools, todos: done.todos, shown: done.shownLog, bounds: done.shown,
-    asked: done.asked, reason, hiP, session: sid,
+    paused: done.pausedMs / 1000, tools: done.tools, todos: done.todos, shown: done.shownLog, bounds: done.first,
+    asked: done.asked, reason, hiP, session: sid, model: done.model, effort: done.effort,
   }
   // ponytail: one key per record; store.set locks and merges one key, so parallel sessions can't drop each other's.
   // A continued task reuses its key. The old 'tasks' key (records before 2026-11-25) is left as it is.
@@ -183,7 +185,7 @@ export const register: Register = (on, options) => {
       // /clear swaps the session id (and its Task list) with no session.start, so the step counts reset here
       const id = await $.session.id()
       if (id !== sid) { sid = id; created = 0; completed = new Set() }
-      task = { startMs: now, pausedMs: 0, waiting: 0, waitSince: 0, tools: 0, asked: false, todos: [], shownLog: [], shown: null, text: undefined }
+      task = { startMs: now, pausedMs: 0, waiting: 0, waitSince: 0, tools: 0, asked: false, todos: [], shownLog: [], first: null, text: undefined }
     }
     last = null
     return next(e)
@@ -202,6 +204,12 @@ export const register: Register = (on, options) => {
       await refresh($)
     }
     return next(e)
+  })
+
+  // Model and effort ride on each model request, not on the session: keep the task's first main one.
+  on('turn.step', async function* ($, e, next) {
+    if (task && e.agentId === undefined) { task.model ??= e.model; task.effort ??= e.effort }
+    return yield* next(e)
   })
 
   on('tool.call', { tool: 'AskUserQuestion' }, ($, e, next) => {

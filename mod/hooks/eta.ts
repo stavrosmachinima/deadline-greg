@@ -1,4 +1,4 @@
-// Pure parts: transcript lines -> task durations, and (elapsed, history, last shown) -> status text.
+// Pure parts: transcript lines -> task durations, and (elapsed, history) -> status text.
 // Port of greg/src/greg/transcripts.py `_file_turns` plus the filters of experiments/first_minute.py.
 
 export const MIN_SHOW_S = 60   // 73% of tasks end inside the first minute: show nothing before it
@@ -85,18 +85,17 @@ const doneBy = (now: number, s: number) => {
 }
 
 /**
- * Status text and the bounds to remember. `shown` is what was shown before: bounds only ever tighten, so the
- * range counts down instead of climbing as the task runs long (long-tailed durations push fresh bounds up).
+ * Status text and the range behind it, recomputed each tick from the tasks still running. The range climbs when a
+ * task runs long: under long-tailed durations that is the honest answer. 0.2.4 froze the first range so it counted
+ * down; replaying real history, that frozen range held less than half the time while on screen, vs 76% now.
  */
-export function status(elapsed: number, history: number[], shown: { lo: number; hi: number } | null, hiP = 0.75, now = Date.now()) {
-  if (elapsed < MIN_SHOW_S) return { text: undefined, shown }
-  const fresh = bounds(elapsed, history, hiP)
-  const b = shown && fresh ? { lo: Math.min(shown.lo, fresh.lo), hi: Math.min(shown.hi, fresh.hi) } : shown ?? fresh
-  if (!b) return { text: `running · ${mins(elapsed)}m`, shown: b }
-  if (elapsed >= b.hi) return { text: `running long · ${mins(elapsed)}m`, shown: b }
-  const hi = b.hi - elapsed, lo = b.lo - elapsed
-  if (hi < 60) return { text: 'ETA <1 min', shown: b }
+export function status(elapsed: number, history: number[], hiP = 0.75, now = Date.now()) {
+  if (elapsed < MIN_SHOW_S) return { text: undefined, bounds: null }
+  const b = bounds(elapsed, history, hiP)
+  if (!b) return { text: `running · ${mins(elapsed)}m`, bounds: b }
+  const hi = b.hi - elapsed, lo = b.lo - elapsed  // both > 0: every task in `b` ran longer than `elapsed`
+  if (hi < 60) return { text: 'ETA <1 min', bounds: b }
   const text = lo < 60 || mins(lo) >= mins(hi) ? `ETA <${mins(hi)} min` : `ETA ${mins(lo)}-${mins(hi)} min`
   // ponytail: active-time band on a wall clock; a pause (question, permission prompt) pushes the real finish later
-  return { text: hi >= CLOCK_S ? `${text} · ${doneBy(now, hi)}` : text, shown: b }
+  return { text: hi >= CLOCK_S ? `${text} · ${doneBy(now, hi)}` : text, bounds: b }
 }

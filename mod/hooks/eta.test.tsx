@@ -51,7 +51,7 @@ async function band($: any): Promise<string | undefined> {
   return t?.text
 }
 
-test('range from history, never climbs, then running long; task logged', async ($, on) => {
+test('range follows the tasks still running, none past the history; task logged', async ($, on) => {
   const { clock, store, records, ids } = world(on)
   on('tool.call', () => ({ result: {} }))
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
@@ -63,14 +63,16 @@ test('range from history, never climbs, then running long; task logged', async (
   expect(await band($)).toBe(undefined)        // nothing in the first minute
   await clock.advance(10_000)                  // 60 s: all 41 tasks > 60 s; median 280, 75% 390
   expect(await band($)).toBe('⏳ ETA 4-6 min')
-  await clock.advance(140_000)                 // 200 s: fresh bounds are higher (350/420) but must not climb
-  expect(await band($)).toBe('⏳ ETA 1-3 min')
+  // 200 s: tasks still running have median 350, 75% 420. A frozen 60 s band said 'ETA 1-3 min' here: right less
+  // than half the time in a replay of real history (bug report 2026-11-26, the band hit '<1 min' with 4.6 min left).
+  await clock.advance(140_000)
+  expect(await band($)).toBe('⏳ ETA 3-4 min')
   for (const [i, input] of [{ subject: 'a' }, { subject: 'b' }, { subject: 'c' }, { taskId: '3', status: 'deleted' }, { taskId: '1', status: 'completed' }].entries())
     await $.tool.check({ tool: 'subject' in input ? 'TaskCreate' : 'TaskUpdate', input, tool_use_id: `t${i}` } as any)
   await $.tool.check({ tool: 'Bash', input: {}, tool_use_id: 'u2', agentId: 'sub' } as any)  // a subagent's call: not counted
   await $.tool.check({ tool: 'Bash', input: {} } as any)                                   // a query, not a call: not counted
-  await clock.advance(200_000)                 // 400 s > 390
-  expect(await band($)).toBe('⏳ running long · 7m')
+  await clock.advance(200_000)                 // 400 s: only 8 past tasks ran this long, too few for a range
+  expect(await band($)).toBe('⏳ running · 7m')
 
   await $.turn.complete({ answer: 'done', durationMs: 0, isAborted: false, turnId: 't1', reason: 'answer' })
   expect(await band($)).toBe(undefined)
@@ -93,7 +95,23 @@ test('range from history, never climbs, then running long; task logged', async (
   expect(rec.asked).toBe(false)
   expect(rec.tools).toBe(5)
   expect(rec.todos).toEqual([[200, 0, 1], [200, 0, 2], [200, 0, 3], [200, 0, 2], [200, 1, 2]])
-  expect(rec.bounds).toEqual({ lo: 280, hi: 390 })
+  expect(rec.bounds).toEqual({ lo: 280, hi: 390 })  // the first range shown, comparable with records before 0.2.5
+})
+
+test('a task records the model and effort of its first main request', async ($, on) => {
+  const { clock, records } = world(on)
+  on('turn.step', async function* (_: any, e: any) {
+    return { turnId: e.turnId, index: e.index, answer: '', toolUses: [], stopReason: 'end_turn', usage: null } as any
+  })
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await clock.settle()
+  await $.turn.start({ text: 'go', turnId: 't5' })
+  const step = async (e: any) => { for await (const _ of $.turn.step({ turnId: 't5', messageCount: 1, ...e })) {} }
+  await step({ index: 0, model: 'claude-haiku-5-5', effort: 'low', agentId: 'sub' })  // a subagent's: not the task's
+  await step({ index: 0, model: 'claude-opus-5-5', effort: 'xhigh' })
+  await step({ index: 1, model: 'claude-opus-5-5', effort: 'high' })
+  await $.turn.complete({ answer: 'done', durationMs: 0, isAborted: false, turnId: 't5', reason: 'answer' })
+  expect(records()[0]).toMatchObject({ model: 'claude-opus-5-5', effort: 'xhigh' })
 })
 
 test('the clock pauses while Claude waits on a question', async ($, on) => {
@@ -132,8 +150,8 @@ test('a background job waking Claude continues the task, idle time paused', asyn
 
 test('long bands add a done-by clock time, short ones do not', async () => {
   const now = new Date(2026, 10, 27, 15, 0, 0).getTime()  // local 15:00
-  expect(status(60, Array(41).fill(1800), null, 0.75, now).text).toBe('ETA <29 min · ~15:30')
-  expect(status(60, Array(41).fill(300), null, 0.75, now).text).toBe('ETA <4 min')
+  expect(status(60, Array(41).fill(1800), 0.75, now).text).toBe('ETA <29 min · ~15:30')
+  expect(status(60, Array(41).fill(300), 0.75, now).text).toBe('ETA <4 min')
 })
 
 test('/eta feedback: pre-filled issue link, copied, no error line', async ($, on) => {
