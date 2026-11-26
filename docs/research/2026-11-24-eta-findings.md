@@ -92,7 +92,9 @@ Display
 - One status-line entry showing only the range of time left: `ETA 2-5 min`. No step count, no percent. Low end =
   the typical case (50%), high end = 75-80%, both measured.
 - Nothing for the first 60 s. Refreshed every minute and at every completed step.
-- Never climbs: once elapsed time passes the high end, show `running long · 8m` instead of a bigger ETA.
+- ~~Never climbs: once elapsed time passes the high end, show `running long · 8m` instead of a bigger ETA.~~
+  Reversed in 0.2.5 (the user agreed 2026-11-27): it froze the first range, which then held 48% of the time. The
+  range is now recomputed each tick and climbs when a task runs long; see Band calibration (2026-11-27) below.
 - The clock pauses while Claude waits on a question (AskUserQuestion). Not on permission prompts: no hook sees
   that wait (it runs after `tool.check`), and the history's turn durations count it too, so leaving it in matches.
 - Optimism = which percentiles the two ends use (a cautious / balanced / bold setting), never a hand-set multiplier
@@ -117,7 +119,7 @@ Prototype first (~half a day), then write the plan in `tasks/todo.md` and check 
 1. Mod spike: a status entry updating on a timer in 2.1.331; the oldest Claude Code version that runs mods; whether
    `$.fs` can read past transcripts.
 2. Plan spike: ~20 real tasks with the nudge. Does the TodoWrite total stay put? Rerun the own-pace check on real
-   plans. Too much drift -> ship the no-plan version with the `running long` wording.
+   plans. Too much drift -> ship the no-plan version (since 0.2.5 its range climbs; `running long` is gone).
 
 ### Spike 1 results (2026-11-25): done, mod in `mod/` (`greg-eta`)
 
@@ -137,7 +139,9 @@ Prototype first (~half a day), then write the plan in `tasks/todo.md` and check 
     `<task-notification` turn now reopens the last task (idle gap paused) and updates its record, as `greg audit`
     counts it.
 - Tests: `cd mod && claude plugin test .` (3 tests: range + never-climbs + running long + record; pause on a
-  question; wake-up continuation). A mutation check (drop the AskUserQuestion filter) fails them.
+  question; wake-up continuation). A mutation check (drop the AskUserQuestion filter) fails them. In 0.2.5 the
+  first test checks a range that follows the tasks still running instead, and a test for the logged model and
+  effort was added.
 - `/eta` prints history size, load stats and the last 8 records (shown ranges vs actual, TodoWrite done/total).
 - Not built yet, on purpose: the plan-based estimator (waits for spike 2 data), self-tuning, Greg's voice.
 
@@ -151,12 +155,13 @@ the total stay put, and does own pace (steps left x pace x factor) beat the elap
 Installed 2026-11-25: marketplace `greg` (repo root), `claude plugin install greg-eta@greg --scope user`, reading
 from `mod/`. Sessions actually run a cached copy (`~/.claude/plugins/cache/greg/greg-eta/<version>`), so every
 change needs a version bump in `plugin.json` and then `claude plugin marketplace update greg` plus
-`claude plugin update greg-eta@greg` (now 0.2.2). Options `optimism=balanced`, `nudge=true` (saved as strings; the code tests `String(nudge)`). A fresh
+`claude plugin update greg-eta@greg` (now 0.2.5). Options `optimism=balanced`, `nudge=true` (saved as strings; the code tests `String(nudge)`). A fresh
 `claude -p "/eta"` session loads it. The installed copy keeps its own store,
 `~/.claude/plugins/store/greg-eta_greg-*.json` (keys `hist`, `load`, `tasks`); the dev copy's `greg-eta_inline-*`
 is separate. Since the 2026-11-25 review each record is its own key `task:<startMs>:<session id>` (parallel
 sessions dropped each other's under one shared list); the 12 earlier records stay in the old `tasks` key, so the
-analysis reads both keys in both files. Records now carry `session` and `asked`.
+analysis reads both keys in both files. Records now carry `session` and `asked`, and since 0.2.5 the `model` and
+`effort` of the task's first main request.
 
 Todo tools (2026-11-25): this build offers no TodoWrite or Task tools by default (0 calls since Nov 1). Setting
 `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` (now in `~/.claude/settings.json` `env`) brings back TaskCreate/TaskUpdate/TaskGet/TaskList,
@@ -175,6 +180,59 @@ Also
 - The deadline spec (2026-11-24) becomes optional or a later layer; the default-deadline idea (80% figure) belongs
   there.
 - No up-front ETA anywhere.
+
+## Band calibration (2026-11-27): the range now climbs; effort tested
+
+Trigger: a bug report (2026-11-26). A 480 s Opus review showed `ETA 2-4 min` at 70 s, `ETA <1 min` at 204 s with
+4.6 min left, then `running long` for 3 min. Numbers below: `experiments/band_replay.py` ->
+`experiments/results/band_replay.txt`. It replays the 600 tasks the mod loads (its Python port gives the same
+durations as the mod on all 341 cached files): each of the 176 tasks over 60 s, every 10 s, against the other tasks.
+"Held" = the high end covered the real end, over ticks showing a number (target 75%). Reruns drift: tasks still
+running count with their time so far (as in the mod). Held figures move by about a point; climbs per task more
+(3.3 here, 2.5 in a rerun minutes later).
+
+- **Cause: "never climbs" froze the first range.** 0.2.4 showed `min(shown, fresh)`. History is fixed per session,
+  and the range of the tasks still running only rises with elapsed time, so the minimum was always the first range
+  shown. It never tightened: it counted down from the first guess to `<1 min`, then `running long`.
+- **Fix, shipped in 0.2.5 (commit b982388): recompute the range each tick.** It climbs when a task runs long. Under
+  long-tailed durations that is the honest answer (the first-minute table above grows the same way).
+
+| Rule | Held | No number | `<1 min` with 2+ min left | Climbs per task |
+|---|---|---|---|---|
+| 0.2.4: first range, only shrinks | 48% | 47% of ticks | 22% of tasks | 0 |
+| 0.2.5: recomputed each tick | 76% | 27% | 0% | 3.3 |
+| 0.2.4, re-anchored once its high end is passed | 61% | 17% | 6% | 0.7 |
+| 0.2.4 with the high end at 95% | 79% | 14% | 3% | 0 |
+| 0.2.5, recomputed once a minute | 73% | 26% | 0% | 1.9 |
+
+- The rules differ only on long tasks: tasks that end by 4 min are held 100% under every rule. 4-6.5 min: 0.2.4 64%,
+  0.2.5 98%, re-anchored 87%. Over 6.5 min: 0.2.4 0%, 0.2.5 59%, with a number on 61% of ticks (past the history,
+  under 20 past tasks that long, it shows `running · 7m`).
+- Elapsed time alone can't give a range that holds ~75% and never climbs. A frozen range needs the 95% figure to
+  hold, and that reads `ETA 2-18 min` at 60 s. Recomputing once a minute still climbs ~2 times per task.
+- On this history 0.2.5 shows, at 1 to 8 min elapsed: 2-5, 3-6, 3-9, 4-10, 3-9, 6-13, 6-12, 6-11 min left.
+- `running long` is gone: under 0.2.5 the high end is always ahead of elapsed time.
+
+Effort and model (the user asked: a separate history per model and effort level?)
+- Both are in the transcripts (`"type":"api-request"` lines: `params.model`, `params.output_config.effort`; 92% of
+  tasks record an effort) and in the mod's `turn.step` input. 0.2.5 logs them in each record.
+- Effort moves the prior a lot: xhigh/max tasks pass 60 s 57% of the time (median of those 211 s), high 22%
+  (115 s), low/medium 2%. Model can't be tested here: 150 of the 176 tasks over 60 s are Opus.
+- So one shared range is off per effort level: it holds 85% for high effort (too wide) and 71% for xhigh/max.
+- A separate history per effort level (or model) doesn't help: it thins out toward the 20-task floor and scores no
+  better (-1% on the high end).
+- One shared history with a time factor per effort level does (factor = the level's median / everyone's, tasks over
+  60 s: high 0.69, xhigh/max 1.28). High effort then holds 74% at 3.4 min wide (was 85% at 4.9) and shows
+  `ETA 1-3 min` at 1 min instead of `2-5`; xhigh/max holds 73%. The overall score moves only +1% (pinball loss on log
+  time left): right for each setting, not sharper.
+- Other signals, same test, all within 3% of 0.2.5: the previous task in the session (best, up to +2.5% on the high
+  end, but it leaves the per-effort gap), project, slash command, and in flight, whether a subagent was spawned yet.
+- Confidence: the per-effort gap (85% vs 71%) is solid on this history; the +1-3% scores are noise-level. One machine,
+  57 high-effort and 106 xhigh/max tasks over 60 s.
+- **Recommendation (not built):** if anything, the per-effort factor on the shared history, fitted on the mod's own
+  records once enough carry effort. Present it as honest per setting, not as a sharper ETA. As in the 2026-11-24
+  spike, signals known at prompt time move the estimate but don't narrow it; only progress (steps done / total,
+  spike 2) can.
 
 ## Out of date in the repo
 
