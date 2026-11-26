@@ -76,12 +76,19 @@ export function bounds(elapsed: number, history: number[], hiP = 0.75): { lo: nu
 }
 
 const mins = (s: number) => Math.max(1, Math.round(s / 60))
+export const CLOCK_S = 600  // remaining hi at or above this also shows a done-by clock time, for tasks you walk away from
+
+/** "~HH:MM" for now + s, rounded up to 5 min: a clock range would read as precision the band doesn't have. */
+const doneBy = (now: number, s: number) => {
+  const d = new Date(Math.ceil((now + s * 1000) / 300_000) * 300_000)
+  return `~${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+}
 
 /**
  * Status text and the bounds to remember. `shown` is what was shown before: bounds only ever tighten, so the
  * range counts down instead of climbing as the task runs long (long-tailed durations push fresh bounds up).
  */
-export function status(elapsed: number, history: number[], shown: { lo: number; hi: number } | null, hiP = 0.75) {
+export function status(elapsed: number, history: number[], shown: { lo: number; hi: number } | null, hiP = 0.75, now = Date.now()) {
   if (elapsed < MIN_SHOW_S) return { text: undefined, shown }
   const fresh = bounds(elapsed, history, hiP)
   const b = shown && fresh ? { lo: Math.min(shown.lo, fresh.lo), hi: Math.min(shown.hi, fresh.hi) } : shown ?? fresh
@@ -90,5 +97,6 @@ export function status(elapsed: number, history: number[], shown: { lo: number; 
   const hi = b.hi - elapsed, lo = b.lo - elapsed
   if (hi < 60) return { text: 'ETA <1 min', shown: b }
   const text = lo < 60 || mins(lo) >= mins(hi) ? `ETA <${mins(hi)} min` : `ETA ${mins(lo)}-${mins(hi)} min`
-  return { text, shown: b }
+  // ponytail: active-time band on a wall clock; a pause (question, permission prompt) pushes the real finish later
+  return { text: hi >= CLOCK_S ? `${text} · ${doneBy(now, hi)}` : text, shown: b }
 }

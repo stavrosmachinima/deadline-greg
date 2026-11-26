@@ -5,6 +5,7 @@ import { HIGH_P, status, taskDurations } from './eta'
 const CHUNK = 4 * 1024 * 1024  // $.fs.read's per-call ceiling
 const HISTORY_TARGET = 600     // newest tasks to keep; ponytail: newest-first cap, add per-project history if the mix matters
 const KEEP_TASKS = 1000        // own records kept in $.store
+const ISSUES = 'https://github.com/stavrosmachinima/deadline-greg/issues/new'
 
 // The standing instruction to track steps is a classic SessionStart hook in hooks.json: a managed plugin bypasses
 // prompt.context and prompt.compose for user plugins.
@@ -137,15 +138,27 @@ async function taskKeys($: any): Promise<string[]> {
     .sort((a, b) => Number(a.split(':')[1]) - Number(b.split(':')[1]))
 }
 
-async function report($: any) {
+async function report($: any, withError = true) {
   const load = await $.store.get('load'), err = await $.store.get('loadError')
   const keys = await taskKeys($)
   const last = (await Promise.all(keys.slice(-8).map(k => $.store.get(k)))).map((t: any) =>
     `${new Date(t.at).toISOString().slice(5, 16)}  ${(t.active / 60).toFixed(1)}m active, ${t.tools} tools, ` +
     `todos ${t.todos.map((x: number[]) => `${x[1]}/${x[2]}`).join(' ') || '-'}, ` +
     `shown: ${t.shown.map((x: any[]) => x[1]).filter(Boolean).join(' > ') || '-'}`)
-  return { text: [`history: ${history.length} tasks; load ${JSON.stringify(load ?? null)}${err ? `; error ${err}` : ''}`,
+  return { text: [`history: ${history.length} tasks; load ${JSON.stringify(load ?? null)}${err && withError ? `; error ${err}` : ''}`,
     `own records: ${keys.length}`, ...last].join('\n') }
+}
+
+/** A pre-filled new-issue link (the error line is left out: it can hold paths). The person edits and sends it. */
+async function feedback($: any, text: string) {
+  let version = '?'
+  try { version = JSON.parse(await $.fs.read(`${$.plugin.root}/.claude-plugin/plugin.json`)).version } catch {}
+  const { sysname, machine } = await $.session.machine()
+  const body = `${text || 'What happened, and what did you expect?'}\n\n---\ngreg-eta ${version} · ${sysname} ${machine}\n\n` +
+    '```\n' + (await report($, false)).text + '\n```'
+  const url = `${ISSUES}?${new URLSearchParams({ title: `[greg-eta] ${text.slice(0, 60) || 'feedback'}`, labels: 'feedback', body })}`
+  const { isCopied } = await $.ui.copy({ text: url })
+  return { text: `Feedback, pre-filled; check it and submit on GitHub${isCopied ? ' (link copied)' : ''}:\n${url}` }
 }
 
 export const register: Register = (on, options) => {
@@ -153,7 +166,7 @@ export const register: Register = (on, options) => {
 
   on('session.start', async ($, e, next) => {
     await show($, undefined)  // $.state outlives a hot reload, the task in module state does not
-    await $.command.register({ name: 'eta', description: 'greg-eta: history size and the last tasks, predicted vs actual' })
+    await $.command.register({ name: 'eta', description: 'greg-eta: history size and the last tasks, predicted vs actual; /eta feedback <text> to report' })
     $.clock.after(0, () => { void startHistory($) })
     $.clock.every(10_000, () => { void refresh($) })
     return next(e)
@@ -202,7 +215,10 @@ export const register: Register = (on, options) => {
     return r
   })
 
-  on('command.run', { command: 'eta' }, $ => report($))
+  on('command.run', { command: 'eta' }, ($, e) => {
+    const [first, ...rest] = e.args.trim().split(/\s+/)
+    return first === 'feedback' ? feedback($, rest.join(' ')) : report($)
+  })
 
   // Our own row above the prompt: a status-line entry gets the engine's warning mark and our name in front.
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {

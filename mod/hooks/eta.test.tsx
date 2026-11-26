@@ -1,4 +1,5 @@
 import { expect, mock, test } from 'claude-code/testing'
+import { status } from './eta.js'
 
 // 40 tasks of 90, 100, ..., 480 s, plus one asked and one interrupted task that must be filtered out.
 const T0 = Date.parse('2026-11-01T00:00:00Z')
@@ -127,4 +128,33 @@ test('a background job waking Claude continues the task, idle time paused', asyn
   expect(tasks.length).toBe(1)
   expect(tasks[0].active).toBe(15)
   expect(tasks[0].paused).toBe(120)
+})
+
+test('long bands add a done-by clock time, short ones do not', async () => {
+  const now = new Date(2026, 10, 27, 15, 0, 0).getTime()  // local 15:00
+  expect(status(60, Array(41).fill(1800), null, 0.75, now).text).toBe('ETA <29 min · ~15:30')
+  expect(status(60, Array(41).fill(300), null, 0.75, now).text).toBe('ETA <4 min')
+})
+
+test('/eta feedback: pre-filled issue link, copied, no error line', async ($, on) => {
+  const { clock, store } = world(on)
+  const copied: string[] = []
+  on('ui.copy', (_: any, e: any) => { copied.push(e.text); return { value: { isCopied: true } } })
+  on('session.machine', () => ({ value: { sysname: 'Linux', release: '6', machine: 'x86_64', packageManagers: [], runtimes: [] } }))
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await clock.settle()
+  store.loadError = 'ENOENT /home/me/secret-project'
+  const typed = { origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 80 } } as const
+  const out = await $.command.run({ command: 'eta', args: 'feedback band  felt slow', ...typed })
+  const url = out.text!.split('\n').pop()!
+  expect(out.text).toContain('(link copied)')
+  expect(copied).toEqual([url])
+  const q = new URL(url).searchParams
+  expect(q.get('title')).toBe('[greg-eta] band felt slow')
+  expect(q.get('labels')).toBe('feedback')
+  expect(q.get('body')).toContain('band felt slow')
+  expect(q.get('body')).toContain('greg-eta ? · Linux x86_64')  // test fs.read serves no plugin.json
+  expect(q.get('body')).toContain('history: 41 tasks')
+  expect(url).not.toContain('secret-project')
+  expect((await $.command.run({ command: 'eta', args: '', ...typed })).text).toContain('secret-project')  // plain /eta keeps it
 })
