@@ -1,6 +1,7 @@
 """Deadline Greg: one hook script for every event. `greg_hook.py <Event>`, hook JSON on stdin.
 
-Stdlib only, no network. Fails open: any error -> exit 0, nothing on stdout, one line in <data>/errors.
+Stdlib only. No network except `/greg feedback`, which posts the text, stats and (opt-in) log it prints.
+Fails open: any error -> exit 0, nothing on stdout, one line in <data>/errors.
 Nothing written anywhere holds prompt text, paths or project names.
 """
 import hashlib
@@ -13,10 +14,11 @@ import secrets
 import statistics
 import sys
 import time
+import urllib.request
 import webbrowser
 from datetime import datetime
 from pathlib import Path
-from urllib.parse import urlencode
+from urllib.parse import quote_plus, urlencode
 
 MODES = ("off", "prompt", "countdown", "stop")
 WAKEUPS = ("<task-notification", "<agent-message", "<cross-session-message")  # spike 2026-11-25
@@ -24,6 +26,10 @@ CMD = re.compile(r"^/(?:deadline-greg:)?greg(?:\s+(.*))?$", re.S)
 ALLOW_LATE = ("SubagentHandback", "TaskStop")  # denying the hand-back drops the subagent's report
 GRACE_S = 60  # the report gets a minute; past it the backstop ends the turn
 ISSUES = "https://github.com/stavrosmachinima/deadline-greg/issues/new"
+# The maintainer's Google Form; answers land in a Sheet. Same form and fields as greg-eta's /eta feedback.
+FORM = "https://docs.google.com/forms/d/e/1FAIpQLSehoPc_dO_HPNWwjJiLzisPVlqYWKxJY6OyIbNYntu8_AQrGw/formResponse"
+FORM_FIELDS = ("entry.632699528", "entry.1294666554", "entry.574526149")  # message, meta, history
+HISTORY_MAX = 28_000  # encoded bytes; Google answers 413 to a post over ~32 KB (measured 2026-11-27)
 USAGE = "3pm sharp. You hear me? Usage: /greg 10m <task>  (time: 90s, 10m, 1h). Tell Greg off: /greg feedback <text>."
 
 
@@ -236,25 +242,64 @@ def stats_text(tasks: list[dict]) -> str:
     return " ".join(out)
 
 
-def feedback_url(plugin: str, text: str, stats: str) -> str:
-    """A pre-filled new-issue link. The person sees and edits it all before sending; nothing leaves from here."""
+def feedback_meta(plugin: str, stats: str) -> str:
     try:
         version = json.loads((Path(__file__).resolve().parents[1] / ".claude-plugin/plugin.json").read_text())["version"]
     except (OSError, ValueError, KeyError):
         version = "?"
-    body = (f"{text or 'What happened, and what did you expect?'}\n\n---\n"
-            f"{plugin} {version} · {platform.system()} {platform.machine()}\n\n{stats}")
+    return f"{plugin} {version} · {platform.system()} {platform.machine()}\n\n{stats}"
+
+
+def feedback_url(plugin: str, text: str, meta: str) -> str:
+    """A pre-filled new-issue link: the fallback when the form post fails."""
+    body = f"{text or 'What happened, and what did you expect?'}\n\n---\n{meta}"
     return f"{ISSUES}?{urlencode({'title': f'[{plugin}] ' + (text[:60] or 'feedback'), 'labels': 'feedback', 'body': body})}"
 
 
-def _feedback(url: str, env: dict) -> dict:
+def send_feedback(message: str, meta: str, history: str) -> bool:
+    """POST to the feedback form. True only when Google recorded it (a sign-in-only form answers 401)."""
+    req = urllib.request.Request(FORM, urlencode(dict(zip(FORM_FIELDS, (message, meta, history)))).encode())
+    try:
+        with urllib.request.urlopen(req, timeout=8) as r:
+            return r.status == 200
+    except OSError:  # URLError, HTTPError, timeout
+        return False
+
+
+def newest_lines(lines: list[str], cap: int = HISTORY_MAX) -> list[str]:
+    """The newest whole lines whose form-encoded size fits in `cap` bytes, oldest first."""
+    out, size = [], 0
+    for line in reversed(lines):
+        size += len(quote_plus(line)) + 3  # + the encoded newline
+        if size > cap:
+            break
+        out.append(line)
+    return out[::-1]
+
+
+def _feedback(data: Path, env: dict, tail: str) -> dict:
+    parts = tail.split(None, 1)
+    with_history = parts[:1] == ["--history"]
+    text = (parts[1] if len(parts) > 1 else "") if with_history else tail
+    if not text and not with_history:
+        return _block("Tell Greg what: /greg feedback <text>. Add --history to send your task log too.")
+    path = log_path(data, env)
+    meta = feedback_meta("deadline-greg", stats_text(read_log(path)))
+    try:
+        lines = newest_lines(path.read_text(errors="replace").splitlines()) if with_history else []
+    except OSError:
+        lines = []
+    if send_feedback(text, meta, "\n".join(lines)):
+        sent = f" and {len(lines)} log lines (no prompts or paths)" if with_history else ""
+        return _block(f"Greg got it, thanks. Sent your text, this{sent}:\n{meta}")
+    url = feedback_url("deadline-greg", text, meta)
     # ponytail: auto-open only where a desktop is likely; over SSH the printed link is the way
     if sys.platform in ("darwin", "win32") or env.get("DISPLAY") or env.get("WAYLAND_DISPLAY"):
         try:
             webbrowser.open(url)
         except Exception:
             pass
-    return _block(f"Greg's complaints box, pre-filled; check it and submit on GitHub:\n{url}")
+    return _block(f"Greg couldn't send it. Pre-filled on GitHub instead; check it and submit:\n{url}")
 
 
 def _user_prompt(payload: dict, now: float, data: Path, env: dict) -> dict | None:
@@ -284,7 +329,7 @@ def _user_prompt(payload: dict, now: float, data: Path, env: dict) -> dict | Non
     if raw == "stats":
         return _block(stats_text(read_log(log_path(data, env))))
     if first == "feedback":
-        return _feedback(feedback_url("deadline-greg", tail.strip(), stats_text(read_log(log_path(data, env)))), env)
+        return _feedback(data, env, tail.strip())
     secs = parse_time(first)
     rest = tail.strip() if secs else raw
     if not secs:
