@@ -154,17 +154,66 @@ test('long bands add a done-by clock time, short ones do not', async () => {
   expect(status(60, Array(41).fill(300), 0.75, now).text).toBe('ETA <4 min')
 })
 
-test('/eta feedback: pre-filled issue link, copied, no error line', async ($, on) => {
+/** Stand-in for Google's form: each post's three fields, read by the form's own entry ids. */
+function form(on: any, status: number) {
+  const posts: { message: string; meta: string; history: string }[] = []
+  on('http.fetch', (_: any, e: any) => {
+    const q = new URLSearchParams(e.init.body)
+    posts.push({ message: q.get('entry.632699528') ?? '', meta: q.get('entry.1294666554') ?? '', history: q.get('entry.574526149') ?? '' })
+    return { value: { status, ok: status === 200, headers: {}, text: '' } }
+  })
+  return posts
+}
+const typed = { origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 80 } } as const
+const machine = () => ({ value: { sysname: 'Linux', release: '6', machine: 'x86_64', packageManagers: [], runtimes: [] } })
+
+test('/eta feedback: posts text and stats to the form; --history adds own records; bare sends nothing', async ($, on) => {
   const { clock, store } = world(on)
-  const copied: string[] = []
-  on('ui.copy', (_: any, e: any) => { copied.push(e.text); return { value: { isCopied: true } } })
-  on('session.machine', () => ({ value: { sysname: 'Linux', release: '6', machine: 'x86_64', packageManagers: [], runtimes: [] } }))
+  const posts = form(on, 200)
+  on('session.machine', machine)
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   await clock.settle()
   store.loadError = 'ENOENT /home/me/secret-project'
-  const typed = { origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 80 } } as const
+  const out = await $.command.run({ command: 'eta', args: 'feedback band  felt slow', ...typed })
+  expect(out.text).toContain('Sent, thanks')
+  const first = posts[0]!
+  expect(first.message).toBe('band felt slow')
+  expect(first.meta).toContain('greg-eta ? · Linux x86_64')
+  expect(first.meta).toContain('history: 41 tasks')
+  expect(first.history).toBe('')
+  expect(JSON.stringify(first)).not.toContain('secret-project')
+
+  store['task:1:s1'] = { at: 1, active: 30, tools: 2, todos: [], shown: [] }
+  expect((await $.command.run({ command: 'eta', args: 'feedback --history', ...typed })).text).toContain('1 task records')
+  expect(posts[1]!.message).toBe('')
+  expect(JSON.parse(posts[1]!.history).tools).toBe(2)
+
+  // Past Google's ~32 KB limit: only the newest records that fit under 28,000 encoded bytes go.
+  for (let i = 2; i < 302; i++) store[`task:${i}:s1`] = { at: i, active: 30, tools: 2, todos: [], shown: [[1, 'ETA <4 min']], pad: 'x'.repeat(100) }
+  await $.command.run({ command: 'eta', args: 'feedback --history', ...typed })
+  const big = posts[2]!.history, kept = big.split('\n')
+  expect(kept.length).toBeGreaterThan(100)
+  expect(kept.length).toBeLessThan(301)
+  expect(encodeURIComponent(big).length).toBeLessThanOrEqual(28_000)
+  expect(JSON.parse(kept[kept.length - 1]!).at).toBe(301)
+
+  expect((await $.command.run({ command: 'eta', args: 'feedback', ...typed })).text).toContain('Say what')
+  expect(posts.length).toBe(3)
+})
+
+test('/eta feedback: the form refuses, so a pre-filled issue link, copied, no error line', async ($, on) => {
+  const { clock, store } = world(on)
+  const posts = form(on, 401)
+  const copied: string[] = []
+  on('ui.copy', (_: any, e: any) => { copied.push(e.text); return { value: { isCopied: true } } })
+  on('session.machine', machine)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await clock.settle()
+  store.loadError = 'ENOENT /home/me/secret-project'
   const out = await $.command.run({ command: 'eta', args: 'feedback band  felt slow', ...typed })
   const url = out.text!.split('\n').pop()!
+  expect(posts.length).toBe(1)
+  expect(out.text).toContain("Couldn't send it")
   expect(out.text).toContain('(link copied)')
   expect(copied).toEqual([url])
   const q = new URL(url).searchParams

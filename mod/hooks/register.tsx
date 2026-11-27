@@ -6,6 +6,10 @@ const CHUNK = 4 * 1024 * 1024  // $.fs.read's per-call ceiling
 const HISTORY_TARGET = 600     // newest tasks to keep; ponytail: newest-first cap, add per-project history if the mix matters
 const KEEP_TASKS = 1000        // own records kept in $.store
 const ISSUES = 'https://github.com/stavrosmachinima/deadline-greg/issues/new'
+// The maintainer's Google Form; answers land in a Sheet. Same form and fields as deadline-greg's /greg feedback.
+const FORM = 'https://docs.google.com/forms/d/e/1FAIpQLSehoPc_dO_HPNWwjJiLzisPVlqYWKxJY6OyIbNYntu8_AQrGw/formResponse'
+const FORM_FIELDS = ['entry.632699528', 'entry.1294666554', 'entry.574526149'] as const  // message, meta, history
+const HISTORY_MAX = 28_000  // encoded bytes; Google answers 413 to a post over ~32 KB (measured 2026-11-27)
 
 // The standing instruction to track steps is a classic SessionStart hook in hooks.json: a managed plugin bypasses
 // prompt.context and prompt.compose for user plugins.
@@ -151,16 +155,44 @@ async function report($: any, withError = true) {
     `own records: ${keys.length}`, ...last].join('\n') }
 }
 
-/** A pre-filled new-issue link (the error line is left out: it can hold paths). The person edits and sends it. */
-async function feedback($: any, text: string) {
+/** The newest whole lines whose form-encoded size fits in `cap` bytes, oldest first. */
+function newestLines(lines: string[], cap = HISTORY_MAX): string[] {
+  const out: string[] = []
+  let size = 0
+  for (const line of [...lines].reverse()) {
+    size += encodeURIComponent(line).length + 3  // + the encoded newline
+    if (size > cap) break
+    out.unshift(line)
+  }
+  return out
+}
+
+/** Posts to the feedback form (the error line is left out: it can hold paths); a pre-filled issue link if that fails. */
+async function feedback($: any, args: string[]) {
+  const withHistory = args[0] === '--history'
+  const text = (withHistory ? args.slice(1) : args).join(' ')
+  if (!text && !withHistory) return { text: 'Say what: /eta feedback <text>. Add --history to send your task records too.' }
   let version = '?'
   try { version = JSON.parse(await $.fs.read(`${$.plugin.root}/.claude-plugin/plugin.json`)).version } catch {}
   const { sysname, machine } = await $.session.machine()
-  const body = `${text || 'What happened, and what did you expect?'}\n\n---\ngreg-eta ${version} · ${sysname} ${machine}\n\n` +
-    '```\n' + (await report($, false)).text + '\n```'
-  const url = `${ISSUES}?${new URLSearchParams({ title: `[greg-eta] ${text.slice(0, 60) || 'feedback'}`, labels: 'feedback', body })}`
+  const stats = (await report($, false)).text
+  const meta = `greg-eta ${version} · ${sysname} ${machine}\n\n${stats}`
+  const lines = withHistory
+    ? newestLines(await Promise.all((await taskKeys($)).map(async k => JSON.stringify(await $.store.get(k)))))
+    : []
+  const body = new URLSearchParams([[FORM_FIELDS[0], text], [FORM_FIELDS[1], meta], [FORM_FIELDS[2], lines.join('\n')]])
+  let sent = false
+  try {
+    const r = await $.http.fetch(FORM, { method: 'POST', body: body.toString(),
+      headers: { 'content-type': 'application/x-www-form-urlencoded' } })
+    sent = r.status === 200  // a sign-in-only form answers 401, an oversized post 413
+  } catch {}
+  if (sent) return { text: `Sent, thanks. Your text, this${withHistory ? ` and ${lines.length} task records` : ''}:\n${meta}` }
+  const issue = `${text || 'What happened, and what did you expect?'}\n\n---\ngreg-eta ${version} · ${sysname} ${machine}\n\n` +
+    '```\n' + stats + '\n```'
+  const url = `${ISSUES}?${new URLSearchParams({ title: `[greg-eta] ${text.slice(0, 60) || 'feedback'}`, labels: 'feedback', body: issue })}`
   const { isCopied } = await $.ui.copy({ text: url })
-  return { text: `Feedback, pre-filled; check it and submit on GitHub${isCopied ? ' (link copied)' : ''}:\n${url}` }
+  return { text: `Couldn't send it. Pre-filled on GitHub instead; check it and submit${isCopied ? ' (link copied)' : ''}:\n${url}` }
 }
 
 export const register: Register = (on, options) => {
@@ -168,7 +200,7 @@ export const register: Register = (on, options) => {
 
   on('session.start', async ($, e, next) => {
     await show($, undefined)  // $.state outlives a hot reload, the task in module state does not
-    await $.command.register({ name: 'eta', description: 'greg-eta: history size and the last tasks, predicted vs actual; /eta feedback <text> to report' })
+    await $.command.register({ name: 'eta', description: 'greg-eta: history size and the last tasks, predicted vs actual; /eta feedback <text> to report (--history adds your task records)' })
     $.clock.after(0, () => { void startHistory($) })
     $.clock.every(10_000, () => { void refresh($) })
     return next(e)
@@ -225,7 +257,7 @@ export const register: Register = (on, options) => {
 
   on('command.run', { command: 'eta' }, ($, e) => {
     const [first, ...rest] = e.args.trim().split(/\s+/)
-    return first === 'feedback' ? feedback($, rest.join(' ')) : report($)
+    return first === 'feedback' ? feedback($, rest) : report($)
   })
 
   // Our own row above the prompt: a status-line entry gets the engine's warning mark and our name in front.
