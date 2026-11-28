@@ -143,7 +143,8 @@ Prototype first (~half a day), then write the plan in `tasks/todo.md` and check 
   first test checks a range that follows the tasks still running instead, and a test for the logged model and
   effort was added.
 - `/eta` prints history size, load stats and the last 8 records (shown ranges vs actual, TodoWrite done/total).
-- Not built yet, on purpose: the plan-based estimator (waits for spike 2 data), self-tuning, Greg's voice.
+- Not built yet, on purpose: the plan-based estimator (waits for spike 2 data), self-tuning, Greg's voice. The
+  plan-based estimator shipped in 0.2.7 (see Step countdown below).
 
 ### Spike 2 (open): needs the mod in daily use
 
@@ -155,7 +156,7 @@ the total stay put, and does own pace (steps left x pace x factor) beat the elap
 Installed 2026-11-25: marketplace `greg` (repo root), `claude plugin install greg-eta@greg --scope user`, reading
 from `mod/`. Sessions actually run a cached copy (`~/.claude/plugins/cache/greg/greg-eta/<version>`), so every
 change needs a version bump in `plugin.json` and then `claude plugin marketplace update greg` plus
-`claude plugin update greg-eta@greg` (now 0.2.5). Options `optimism=balanced`, `nudge=true` (saved as strings; the code tests `String(nudge)`). A fresh
+`claude plugin update greg-eta@greg` (now 0.2.7). Options `optimism=balanced`, `nudge=true` (saved as strings; the code tests `String(nudge)`). A fresh
 `claude -p "/eta"` session loads it. The installed copy keeps its own store,
 `~/.claude/plugins/store/greg-eta_greg-*.json` (keys `hist`, `load`, `tasks`); the dev copy's `greg-eta_inline-*`
 is separate. Since the 2026-11-25 review each record is its own key `task:<startMs>:<session id>` (parallel
@@ -233,6 +234,41 @@ Effort and model (the user asked: a separate history per model and effort level?
   records once enough carry effort. Present it as honest per setting, not as a sharper ETA. As in the 2026-11-24
   spike, signals known at prompt time move the estimate but don't narrow it; only progress (steps done / total,
   spike 2) can.
+
+## Step countdown (2026-11-28): 0.2.7 counts down from the Task list
+
+Trigger: the user saw `ETA 3-4 min`, then the task was done, and the ETA never went down. Not a refresh bug: since
+0.2.5 the text changes every 10-20 s, and the band climbs by design (above). Numbers: `experiments/steps_replay.py`
+-> `experiments/results/steps_replay.txt`, main-thread tasks since 2026-11-25 (Task tools on): 115 tasks, 38 over
+60 s, 12 of those with Task calls, 10 that finish a step. Only those are replayed; every other task shows the band
+either way. Factors fit leave-one-task-out; "held" as above.
+
+- **Rule (S2, shipped in 0.2.7):** `left x last / done - (elapsed - last)`, with `done` = steps finished in this task,
+  `last` = active s at the latest one, `left` = steps to go. Range = that x 0.43 to x 0.82 (x 0.79 / 0.84 at the
+  bold / cautious settings), floored at 30 s. The elapsed band shows instead with no step done in this task yet, none
+  left, or once the countdown runs out (the whole remaining share, not one step's).
+- Counts are per session, so a plan from an earlier prompt carries over, but only this task's steps set its pace.
+
+| Rule (12 tasks with Task calls) | Held | False `<1 min` | Climbs per task | Ticks from steps |
+|---|---|---|---|---|
+| B: elapsed band only (0.2.5) | 80% | 0 | 5.5 | 0% |
+| S1: countdown, floor at 0 | 76% | 1 | 4.3 | 37% |
+| S2: countdown, band once it runs out | 76% | 1 | 4.6 | 35% |
+| S3: flat between completions | 77% | 1 | 4.2 | 37% |
+
+- The gain is modest. While steps show, the range almost never climbs (0.08 per task); the remaining climbs happen
+  on the band or when it switches between the two. Steps cover about a third of the ticks of these tasks, and
+  about a third of long tasks use the Task list at all.
+- The one false `<1 min` (S1-S3 alike): a 962 s task with 1 step left at 200 s (estimate 64 s). That step took
+  135 s, then 629 s of work came after the plan. Switching to the band whenever steps would say `<1 min` removes it,
+  but held drops to 68% and climbs rise: not taken.
+- All steps done -> task end (9 tasks): median 12 s, 75% 42 s, 90% 629 s. "All done" doesn't mean nearly finished,
+  so it shows the band.
+- `<1 min` reads off a high end under 90 s (minutes round), so the replay now counts false `<1 min` there; same counts.
+- Thin: one added task moved the low factor 0.54 -> 0.43 between runs; the high end stayed 0.82. Reruns drift (the
+  script reads live transcripts and drops the last task of a file written in the past 10 min). Refit when more
+  records with steps exist; each record now logs `todos0` ([done, total] at the start) so `/eta feedback --history`
+  records can be replayed without transcripts.
 
 ## Out of date in the repo
 

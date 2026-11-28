@@ -1,0 +1,11 @@
+75 transcripts since 2026-11-25: 115 tasks, 38 over 60 s, 12 of those with Task tool calls. Replayed: those 12 (the other tasks show the elapsed band either way).
+held = the high end shown covered the real end, over ticks showing a number. false <1 min = tasks that showed
+'ETA <1 min' with 2+ min left. climbs = times per task the high end shown went up. Factors leave-one-task-out.
+
+rule                                       held false <1 min climbs from steps  factors high/low (all tasks)
+B  0.2.5: elapsed band only                 80%            0    5.5         0%  -
+S1 steps counting down, band otherwise      76%            1    4.3        37%  0.83 / 0.49
+S2 S1, band once the countdown runs out     76%            1    4.6        35%  0.82 / 0.43
+S3 steps, flat between completions          77%            1    4.2        37%  0.68 / 0.35
+
+all steps done -> task end: 9 tasks, median 12 s, 75% 42 s, 90% 629 s
