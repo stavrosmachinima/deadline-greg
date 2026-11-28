@@ -156,7 +156,7 @@ the total stay put, and does own pace (steps left x pace x factor) beat the elap
 Installed 2026-11-25: marketplace `greg` (repo root), `claude plugin install greg-eta@greg --scope user`, reading
 from `mod/`. Sessions actually run a cached copy (`~/.claude/plugins/cache/greg/greg-eta/<version>`), so every
 change needs a version bump in `plugin.json` and then `claude plugin marketplace update greg` plus
-`claude plugin update greg-eta@greg` (now 0.2.7). Options `optimism=balanced`, `nudge=true` (saved as strings; the code tests `String(nudge)`). A fresh
+`claude plugin update greg-eta@greg` (now 0.2.8). Options `optimism=balanced`, `nudge=true` (saved as strings; the code tests `String(nudge)`). A fresh
 `claude -p "/eta"` session loads it. The installed copy keeps its own store,
 `~/.claude/plugins/store/greg-eta_greg-*.json` (keys `hist`, `load`, `tasks`); the dev copy's `greg-eta_inline-*`
 is separate. Since the 2026-11-25 review each record is its own key `task:<startMs>:<session id>` (parallel
@@ -269,6 +269,20 @@ either way. Factors fit leave-one-task-out; "held" as above.
   script reads live transcripts and drops the last task of a file written in the past 10 min). Refit when more
   records with steps exist; each record now logs `todos0` ([done, total] at the start) so `/eta feedback --history`
   records can be replayed without transcripts.
+
+## Hit rate in `/eta` (2026-11-28, 0.2.8)
+
+Why: before going public, the open question is whether the ~75% holds on other people's machines; one machine's
+replays can't answer it. `/eta` now prints its own hit rate, and `/eta feedback` sends the same report, so each
+feedback carries the sender's number.
+
+- **Measure (`hitRate()` in `eta.ts`):** of the time a range was on screen, the share in which the task's time left
+  was within the high end shown. It is the replays' "held", read off each record's `shown` log (the rounded text
+  people saw), so it is comparable to the 76-80% above. `running · 7m` is no range and doesn't count.
+- Records before 0.2.5 carry no `model`; `/eta` leaves them out. They ran the frozen range: on the author's machine
+  they held 53% (14 tasks, 42 min on screen).
+- **Author's machine, 0.2.5+ records:** held 89% over 18 tasks and 56 min on screen, against a 75% aim. That hints
+  the band is too wide here (as the high-effort 85% above did), but 18 tasks is thin; read it again past ~50.
 
 ## Out of date in the repo
 
