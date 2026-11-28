@@ -118,3 +118,23 @@ export function status(elapsed: number, history: number[], hiP = 0.75, now = Dat
   // ponytail: active-time band on a wall clock; a pause (question, permission prompt) pushes the real finish later
   return { text: hi >= CLOCK_S ? `${text} · ${doneBy(now, hi)}` : text, bounds: b }
 }
+
+/**
+ * Of the time a range was on screen, the share in which the task's time left was within the high end shown: the
+ * replays' "held", read off the text people saw (rounded minutes). `held` is null when no range ever showed.
+ */
+export function hitRate(recs: { active: number; shown: [number, string][] }[]) {
+  let held = 0, on = 0, tasks = 0
+  for (const r of recs) {
+    const before = on
+    r.shown.forEach(([s, text], i) => {
+      const hi = text.match(/^ETA (?:<|\d+-)(\d+) min/)?.[1]
+      const e = r.shown[i + 1]?.[0] ?? r.active
+      if (!hi || e <= s) return
+      on += e - s
+      held += Math.max(0, e - Math.max(s, r.active - Number(hi) * 60))  // from when time left fell within hi
+    })
+    if (on > before) tasks++
+  }
+  return { tasks, held: on ? held / on : null, minutes: on / 60 }
+}

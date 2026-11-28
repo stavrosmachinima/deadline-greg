@@ -1,5 +1,5 @@
 import { expect, mock, test } from 'claude-code/testing'
-import { status } from './eta.js'
+import { hitRate, status } from './eta.js'
 
 // 40 tasks of 90, 100, ..., 480 s, plus one asked and one interrupted task that must be filtered out.
 const T0 = Date.parse('2026-11-01T00:00:00Z')
@@ -214,6 +214,19 @@ test('long bands add a done-by clock time, short ones do not', async () => {
   expect(status(60, Array(41).fill(300), 0.75, now).text).toBe('ETA <4 min')
 })
 
+test('hit rate: share of the time a range showed that the task ended by its high end', () => {
+  expect(hitRate([
+    // held all along: 300 s left of the 5 min shown at 60 s, then 100 s left of 3 min at 200 s (clock suffix ignored)
+    { active: 300, shown: [[60, 'ETA 2-5 min'], [200, 'ETA <3 min · ~18:40']] },
+    // missed: 340 s left at 60 s against 3 min; `running` is no range
+    { active: 400, shown: [[60, 'ETA 1-3 min'], [120, 'running · 2m']] },
+    { active: 30, shown: [] },
+  ])).toEqual({ tasks: 2, held: 0.8, minutes: 5 })
+  // the claim gets true while it stays on screen: 'ETA <1 min' from 0 s on a 120 s task holds its last 60 s of 120
+  expect(hitRate([{ active: 120, shown: [[0, 'ETA <1 min']] }]).held).toBe(0.5)
+  expect(hitRate([]).held).toBe(null)
+})
+
 /** Stand-in for Google's form: each post's three fields, read by the form's own entry ids. */
 function form(on: any, status: number) {
   const posts: { message: string; meta: string; history: string }[] = []
@@ -240,6 +253,7 @@ test('/eta feedback: posts text and stats to the form; --history adds own record
   expect(first.message).toBe('band felt slow')
   expect(first.meta).toContain('greg-eta ? · Linux x86_64')
   expect(first.meta).toContain('history: 41 tasks')
+  expect(first.meta).toContain('ETA held: no range shown yet')
   expect(first.history).toBe('')
   expect(JSON.stringify(first)).not.toContain('secret-project')
 

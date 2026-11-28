@@ -1,6 +1,6 @@
 import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
-import { HIGH_P, status, stepsLeft, taskDurations } from './eta'
+import { HIGH_P, hitRate, status, stepsLeft, taskDurations } from './eta'
 
 const CHUNK = 4 * 1024 * 1024  // $.fs.read's per-call ceiling
 const HISTORY_TARGET = 600     // newest tasks to keep; ponytail: newest-first cap, add per-project history if the mix matters
@@ -150,12 +150,18 @@ async function taskKeys($: any): Promise<string[]> {
 async function report($: any, withError = true) {
   const load = await $.store.get('load'), err = await $.store.get('loadError')
   const keys = await taskKeys($)
-  const last = (await Promise.all(keys.slice(-8).map(k => $.store.get(k)))).map((t: any) =>
+  const recs = await Promise.all(keys.map(k => $.store.get(k)))
+  // ponytail: records before 0.2.5 carry no model; they ran the frozen range (held 53% on the author's machine)
+  const h = hitRate(recs.filter((t: any) => t?.model))
+  const held = h.held === null ? 'ETA held: no range shown yet'
+    : `ETA held ${Math.round(h.held * 100)}% of the time it showed (aim ${Math.round(hiP * 100)}%): ` +
+      `${h.tasks} tasks, ${Math.round(h.minutes)} min on screen`
+  const last = recs.slice(-8).map((t: any) =>
     `${new Date(t.at).toISOString().slice(5, 16)}  ${(t.active / 60).toFixed(1)}m active, ${t.tools} tools, ` +
     `todos ${t.todos.map((x: number[]) => `${x[1]}/${x[2]}`).join(' ') || '-'}, ` +
     `shown: ${t.shown.map((x: any[]) => x[1]).filter(Boolean).join(' > ') || '-'}`)
   return { text: [`history: ${history.length} tasks; load ${JSON.stringify(load ?? null)}${err && withError ? `; error ${err}` : ''}`,
-    `own records: ${keys.length}`, ...last].join('\n') }
+    `own records: ${keys.length}`, held, ...last].join('\n') }
 }
 
 /** The newest whole lines whose form-encoded size fits in `cap` bytes, oldest first. */
@@ -203,7 +209,7 @@ export const register: Register = (on, options) => {
 
   on('session.start', async ($, e, next) => {
     await show($, undefined)  // $.state outlives a hot reload, the task in module state does not
-    await $.command.register({ name: 'eta', description: 'greg-eta: history size and the last tasks, predicted vs actual; /eta feedback <text> to report (--history adds your task records)' })
+    await $.command.register({ name: 'eta', description: 'greg-eta: history size, how often the ETA held, and the last tasks, predicted vs actual; /eta feedback <text> to report (--history adds your task records)' })
     $.clock.after(0, () => { void startHistory($) })
     $.clock.every(10_000, () => { void refresh($) })
     return next(e)
