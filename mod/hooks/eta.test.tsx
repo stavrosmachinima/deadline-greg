@@ -98,6 +98,66 @@ test('range follows the tasks still running, none past the history; task logged'
   expect(rec.bounds).toEqual({ lo: 280, hi: 390 })  // the first range shown, comparable with records before 0.2.5
 })
 
+/** TaskCreate / TaskUpdate as the main thread sends them, each with its own tool_use_id. */
+function steps($: any) {
+  let n = 0
+  const call = (tool: string, input: object) => $.tool.check({ tool, input, tool_use_id: `s${n++}` } as any)
+  return {
+    create: async (k: number) => { for (let i = 0; i < k; i++) await call('TaskCreate', { subject: `s${i}` }) },
+    done: (taskId: string) => call('TaskUpdate', { taskId, status: 'completed' }),
+  }
+}
+
+test('steps count the ETA down; the elapsed band before the first, after the last, and once the countdown runs out', async ($, on) => {
+  const { clock } = world(on)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await clock.settle()
+  const s = steps($)
+  await $.turn.start({ text: 'plan it', turnId: 't6' })
+  await s.create(5)
+  await clock.advance(60_000)
+  expect(await band($)).toBe('⏳ ETA 4-6 min')     // a plan, no step done yet: the elapsed band
+  await clock.advance(40_000)
+  await s.done('1')                               // 100 s a step
+  await clock.advance(100_000)
+  await s.done('2')                               // 200 s, 3 left: 300 s; x0.43 / x0.82
+  expect(await band($)).toBe('⏳ ETA 2-4 min')     // the elapsed band says 3-4 here
+  await clock.advance(100_000)
+  await s.done('3')                               // 300 s, 2 left: 200 s
+  expect(await band($)).toBe('⏳ ETA 1-3 min')     // band: 'running · 5m'
+  await clock.advance(50_000)
+  expect(await band($)).toBe('⏳ ETA 1-2 min')     // counts down between steps: 150 s
+  await clock.advance(160_000)                    // 510 s: the 200 s ran out with no step done
+  expect(await band($)).toBe('⏳ running · 9m')
+  await clock.advance(10_000)
+  await s.done('4')                               // 520 s, 1 left: 130 s
+  expect(await band($)).toBe('⏳ ETA <2 min')
+  await clock.advance(10_000)
+  await s.done('5')                               // all done: the wrap-up after a plan can run 10 min
+  expect(await band($)).toBe('⏳ running · 9m')
+})
+
+test("a plan carried over from an earlier prompt: only this task's steps set its pace", async ($, on) => {
+  const { clock, records } = world(on)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await clock.settle()
+  const s = steps($)
+  await $.turn.start({ text: 'plan it', turnId: 't7' })
+  await s.create(4)
+  await clock.advance(10_000)
+  await s.done('1')
+  await s.done('2')
+  await $.turn.complete({ answer: 'half', durationMs: 0, isAborted: false, turnId: 't7', reason: 'answer' })
+  await $.turn.start({ text: 'go on', turnId: 't8' })
+  await clock.advance(60_000)
+  expect(await band($)).toBe('⏳ ETA 4-6 min')     // two done, but not in this task: the elapsed band
+  await clock.advance(60_000)
+  await s.done('3')                               // 1 step in 120 s, 1 left; counting all 3 would say '<1 min'
+  expect(await band($)).toBe('⏳ ETA <2 min')
+  await $.turn.complete({ answer: 'done', durationMs: 0, isAborted: false, turnId: 't8', reason: 'answer' })
+  expect(records().map(r => r.todos0)).toEqual([[0, 0], [2, 4]])  // done / total at the start, for refitting
+})
+
 test('a task records the model and effort of its first main request', async ($, on) => {
   const { clock, records } = world(on)
   on('turn.step', async function* (_: any, e: any) {

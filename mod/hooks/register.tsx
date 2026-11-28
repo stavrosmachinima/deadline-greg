@@ -1,6 +1,6 @@
 import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
-import { HIGH_P, status, taskDurations } from './eta'
+import { HIGH_P, status, stepsLeft, taskDurations } from './eta'
 
 const CHUNK = 4 * 1024 * 1024  // $.fs.read's per-call ceiling
 const HISTORY_TARGET = 600     // newest tasks to keep; ponytail: newest-first cap, add per-project history if the mix matters
@@ -22,6 +22,8 @@ type Task = {
   tools: number
   asked: boolean             // an AskUserQuestion ran: the history filter drops such tasks
   todos: [number, number, number][]  // [active s, done, total] at each TaskCreate / TaskUpdate
+  todos0: [number, number]           // [done, total] at the start: a plan can carry over from an earlier prompt
+  lastDoneS: number | null           // active s at this task's latest completed step
   shownLog: [number, string][]       // [active s, text] each time the text changed
   first: { lo: number; hi: number } | null  // the first range shown, logged as `bounds`
   model?: string                     // from the task's first main request
@@ -52,7 +54,8 @@ function activeS(now: number): number {
 async function refresh($: any) {
   if (!task || task.waiting) return  // a paused clock keeps what it showed
   const t = activeS(await $.clock.now())
-  const r = status(t, history, hiP)
+  const r = status(t, history, hiP, Date.now(),
+    stepsLeft(completed.size - task.todos0[0], created - completed.size, task.lastDoneS, t))
   task.first ??= r.bounds
   if (r.text !== task.text) {
     task.text = r.text
@@ -129,7 +132,7 @@ async function finish($: any, reason: string) {
   await show($, undefined)
   const rec = {
     at: done.startMs, active: Math.round(active * 10) / 10, wall: (now - done.startMs) / 1000,
-    paused: done.pausedMs / 1000, tools: done.tools, todos: done.todos, shown: done.shownLog, bounds: done.first,
+    paused: done.pausedMs / 1000, tools: done.tools, todos: done.todos, todos0: done.todos0, shown: done.shownLog, bounds: done.first,
     asked: done.asked, reason, hiP, session: sid, model: done.model, effort: done.effort,
   }
   // ponytail: one key per record; store.set locks and merges one key, so parallel sessions can't drop each other's.
@@ -217,7 +220,8 @@ export const register: Register = (on, options) => {
       // /clear swaps the session id (and its Task list) with no session.start, so the step counts reset here
       const id = await $.session.id()
       if (id !== sid) { sid = id; created = 0; completed = new Set() }
-      task = { startMs: now, pausedMs: 0, waiting: 0, waitSince: 0, tools: 0, asked: false, todos: [], shownLog: [], first: null, text: undefined }
+      task = { startMs: now, pausedMs: 0, waiting: 0, waitSince: 0, tools: 0, asked: false, todos: [],
+        todos0: [completed.size, created], lastDoneS: null, shownLog: [], first: null, text: undefined }
     }
     last = null
     return next(e)
@@ -228,11 +232,15 @@ export const register: Register = (on, options) => {
     if (task && e.tool_use_id && e.agentId === undefined) {
       task.tools++
       const { taskId, status } = (e.input ?? {}) as { taskId?: string; status?: string }
+      const before = completed.size
       if (e.tool === 'TaskCreate') created++
       if (e.tool === 'TaskUpdate' && taskId && status === 'completed') completed.add(taskId)
       if (e.tool === 'TaskUpdate' && taskId && status === 'deleted') { created--; completed.delete(taskId) }
-      if (e.tool === 'TaskCreate' || e.tool === 'TaskUpdate')
-        task.todos.push([Math.round(activeS(await $.clock.now())), completed.size, created])
+      if (e.tool === 'TaskCreate' || e.tool === 'TaskUpdate') {
+        const t = activeS(await $.clock.now())
+        task.todos.push([Math.round(t), completed.size, created])
+        if (completed.size > before) task.lastDoneS = t
+      }
       await refresh($)
     }
     return next(e)

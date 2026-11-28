@@ -84,16 +84,35 @@ const doneBy = (now: number, s: number) => {
   return `~${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 }
 
+// Step estimate x these = the range's ends. Fit on 10 tasks by experiments/steps_replay.py (2026-11-28), where they
+// held 76% (the band 80% on the same tasks). ponytail: thin fit (one added task moved the low end 0.54 -> 0.43);
+// refit as records with steps come in.
+export const STEP_LO = 0.43
+export const STEP_HI: Record<number, number> = { 0.7: 0.79, 0.75: 0.82, 0.8: 0.84 }  // by the high end's share
+
 /**
- * Status text and the range behind it, recomputed each tick from the tasks still running. The range climbs when a
- * task runs long: under long-tailed durations that is the honest answer. 0.2.4 froze the first range so it counted
- * down; replaying real history, that frozen range held less than half the time while on screen, vs 76% now.
+ * Time left (s) at this task's own pace: `done` steps finished in this task, the latest at `last` s, `left` to go,
+ * counting down from that latest one. Null (the elapsed band shows instead) before a step is done in this task,
+ * with none left (work after a plan can run 10 min), or once the countdown has run out.
  */
-export function status(elapsed: number, history: number[], hiP = 0.75, now = Date.now()) {
+export function stepsLeft(done: number, left: number, last: number | null, elapsed: number): number | null {
+  if (done < 1 || left < 1 || last === null) return null
+  const s = left * last / done - (elapsed - last)
+  return s > 0 ? s : null
+}
+
+/**
+ * Status text and the range behind it, recomputed each tick: from the task's steps when `steps` (stepsLeft) has a
+ * value, else from the tasks still running. That band climbs when a task runs long: under long-tailed durations
+ * that is the honest answer. 0.2.4 froze the first range so it counted down; replaying real history, that frozen
+ * range held less than half the time while on screen, vs 76% now. Steps count down without the freeze.
+ */
+export function status(elapsed: number, history: number[], hiP = 0.75, now = Date.now(), steps: number | null = null) {
   if (elapsed < MIN_SHOW_S) return { text: undefined, bounds: null }
-  const b = bounds(elapsed, history, hiP)
+  const s = steps === null ? null : Math.max(steps, 30)  // floored at 30 s, as in the replay
+  const b = s === null ? bounds(elapsed, history, hiP) : { lo: elapsed + STEP_LO * s, hi: elapsed + (STEP_HI[hiP] ?? 0.82) * s }
   if (!b) return { text: `running · ${mins(elapsed)}m`, bounds: b }
-  const hi = b.hi - elapsed, lo = b.lo - elapsed  // both > 0: every task in `b` ran longer than `elapsed`
+  const hi = b.hi - elapsed, lo = b.lo - elapsed  // both > 0: every task in the band ran longer than `elapsed`; s >= 30
   if (hi < 60) return { text: 'ETA <1 min', bounds: b }
   const text = lo < 60 || mins(lo) >= mins(hi) ? `ETA <${mins(hi)} min` : `ETA ${mins(lo)}-${mins(hi)} min`
   // ponytail: active-time band on a wall clock; a pause (question, permission prompt) pushes the real finish later
