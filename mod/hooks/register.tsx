@@ -20,7 +20,7 @@ type Task = {
   waiting: number            // permission checks / questions open right now
   waitSince: number
   tools: number
-  asked: boolean             // an AskUserQuestion ran: the history filter drops such tasks
+  asked: boolean             // an AskUserQuestion ran: logged for the replays
   todos: [number, number, number][]  // [active s, done, total] at each TaskCreate / TaskUpdate
   todos0: [number, number]           // [done, total] at the start: a plan can carry over from an earlier prompt
   lastDoneS: number | null           // active s at this task's latest completed step
@@ -113,16 +113,21 @@ async function startHistory($: any) {
   try { await loadHistory($) } catch (err) { await $.store.set('loadError', String(err)) }
 }
 
-// The clock stops while Claude waits on a question. Permission prompts are not paused: they run inside the
-// engine after tool.check, and the history's turn durations count them too.
+// The clock stops while Claude waits on the person (a question, a permission prompt): the history's turn
+// durations leave those waits out. Overlapping waits count once.
+async function hold($: any, tk: Task) {
+  if (tk.waiting++ === 0) tk.waitSince = await $.clock.now()
+}
+async function release($: any, tk: Task) {
+  if (--tk.waiting === 0) tk.pausedMs += (await $.clock.now()) - tk.waitSince
+}
 async function paused($: any, run: () => Promise<any>) {
   const tk = task
   if (!tk) return run()
-  if (tk.waiting++ === 0) tk.waitSince = await $.clock.now()
-  try { return await run() } finally {
-    if (--tk.waiting === 0) tk.pausedMs += (await $.clock.now()) - tk.waitSince
-  }
+  await hold($, tk)
+  try { return await run() } finally { await release($, tk) }
 }
+let held: Task | null = null  // the task a `waiting` session state paused
 
 async function finish($: any, reason: string) {
   const now = await $.clock.now()
@@ -134,6 +139,7 @@ async function finish($: any, reason: string) {
     at: done.startMs, active: Math.round(active * 10) / 10, wall: (now - done.startMs) / 1000,
     paused: done.pausedMs / 1000, tools: done.tools, todos: done.todos, todos0: done.todos0, shown: done.shownLog, bounds: done.first,
     asked: done.asked, reason, hiP, session: sid, model: done.model, effort: done.effort,
+    v: 2,  // 2 (0.2.9): the clock also pauses on permission prompts
   }
   // ponytail: one key per record; store.set locks and merges one key, so parallel sessions can't drop each other's.
   // A continued task reuses its key. The old 'tasks' key (records before 2026-11-25) is left as it is.
@@ -151,8 +157,8 @@ async function report($: any, withError = true) {
   const load = await $.store.get('load'), err = await $.store.get('loadError')
   const keys = await taskKeys($)
   const recs = await Promise.all(keys.map(k => $.store.get(k)))
-  // ponytail: records before 0.2.5 carry no model; they ran the frozen range (held 53% on the author's machine)
-  const h = hitRate(recs.filter((t: any) => t?.model))
+  // Records before v 2 timed permission prompts as work (held 54% on the work PC, 76% replayed without them)
+  const h = hitRate(recs.filter((t: any) => t?.v >= 2))
   const held = h.held === null ? 'ETA held: no range shown yet'
     : `ETA held ${Math.round(h.held * 100)}% of the time it showed (aim ${Math.round(hiP * 100)}%): ` +
       `${h.tasks} tasks, ${Math.round(h.minutes)} min on screen`
@@ -261,6 +267,13 @@ export const register: Register = (on, options) => {
   on('tool.call', { tool: 'AskUserQuestion' }, ($, e, next) => {
     if (task && e.agentId === undefined) task.asked = true
     return paused($, () => next(e))
+  })
+
+  // Raised only on a change; a permission prompt shows as `waiting` (busy wins while a background agent runs).
+  on('session.state', async ($, e, next) => {
+    if (e.status === 'waiting' && !held && task) await hold($, held = task)
+    else if (e.status !== 'waiting' && held) { const tk = held; held = null; await release($, tk) }
+    return next(e)
   })
 
   on('turn.complete', async ($, e, next) => {

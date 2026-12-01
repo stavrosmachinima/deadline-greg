@@ -22,7 +22,11 @@ function promptText(d: any, content: unknown): string | null {
   return c
 }
 
-/** Durations (s) of the finished, uninterrupted, unasked tasks in one transcript, gaps under 10 min. */
+/**
+ * Durations (s) of the finished, uninterrupted tasks in one transcript. Claude Code's turn_duration leaves out
+ * waits on the person (permission prompts, questions); a task without one is timed by wall clock and kept only if
+ * unasked with gaps under 10 min, as such waits would count.
+ */
 export function taskDurations(lines: Iterable<string>): number[] {
   const tasks: Cur[] = []
   let cur: Cur | null = null
@@ -52,12 +56,12 @@ export function taskDurations(lines: Iterable<string>): number[] {
   if (cur) tasks.push(cur)
   const out: number[] = []
   for (const c of tasks) {
-    if (!c.events.length || c.interrupted || c.asked) continue
+    if (!c.events.length || c.interrupted) continue
     const ev = [c.start, ...c.events].sort((a, b) => a - b)
     let gap = 0
     for (let i = 1; i < ev.length; i++) gap = Math.max(gap, ev[i]! - ev[i - 1]!)
     const dur = c.ms ? c.ms / 1000 : ev[ev.length - 1]! - c.start
-    if (dur > 1 && gap < 600) out.push(Math.round(dur * 10) / 10)
+    if (dur > 1 && (c.ms || (gap < 600 && !c.asked))) out.push(Math.round(dur * 10) / 10)
   }
   return out
 }

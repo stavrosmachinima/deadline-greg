@@ -1,5 +1,5 @@
 import { expect, mock, test } from 'claude-code/testing'
-import { hitRate, status } from './eta.js'
+import { hitRate, status, taskDurations } from './eta.js'
 
 // 40 tasks of 90, 100, ..., 480 s, plus one asked and one interrupted task that must be filtered out.
 const T0 = Date.parse('2026-11-01T00:00:00Z')
@@ -34,6 +34,7 @@ function world(on: any) {
   on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
   on('turn.start', (_: any, e: any) => ({ turnId: e.turnId }))
   on('turn.complete', () => ({ text: '' }))
+  on('session.state', (_: any, e: any) => ({ status: e.status }))
   const records = () => Object.keys(store).filter(k => k.startsWith('task:')).map(k => store[k] as any)
   return { clock, store, records, ids }
 }
@@ -188,6 +189,44 @@ test('the clock pauses while Claude waits on a question', async ($, on) => {
   expect(rec.asked).toBe(true)
   expect(rec.active).toBe(30)
   expect(rec.paused).toBe(300)
+})
+
+// turn_duration leaves out permission-prompt waits, so the live clock must too (work PC, 2026-12-01: held 54%).
+test('the clock pauses while the session waits on a permission prompt, overlapping a question once', async ($, on) => {
+  const { clock, records } = world(on)
+  on('tool.call', async () => {   // a question whose dialog the session also reports as waiting
+    await $.session.state({ status: 'waiting', waitingFor: 'dialog open' } as any)
+    await clock.advance(60_000)
+    await $.session.state({ status: 'busy' } as any)
+    return { result: {} }
+  })
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await clock.settle()
+  await $.session.state({ status: 'waiting', waitingFor: 'permission prompt' } as any)  // no task yet: nothing
+  await $.session.state({ status: 'busy' } as any)
+  await $.turn.start({ text: 'push it', turnId: 't9' })
+  await clock.advance(20_000)
+  await $.session.state({ status: 'waiting', waitingFor: 'permission prompt' } as any)
+  await clock.advance(300_000)   // the person approves after 5 min
+  await $.session.state({ status: 'busy' } as any)
+  await clock.advance(10_000)
+  await $.tool.call({ tool: 'AskUserQuestion', questions: [] } as any)
+  await clock.advance(5_000)
+  await $.turn.complete({ answer: 'done', durationMs: 0, isAborted: false, turnId: 't9', reason: 'answer' })
+  const rec = records()[0]
+  expect(rec.active).toBe(35)
+  expect(rec.paused).toBe(360)
+})
+
+test('history keeps a task Claude Code timed, despite a long gap or a question; the wall-clock fallback drops it', () => {
+  const td = (s: number, ms: number) => JSON.stringify({ type: 'system', subtype: 'turn_duration', timestamp: iso(s), durationMs: ms })
+  const ask = [{ type: 'tool_use', name: 'AskUserQuestion', input: {} }]
+  const gap = [user(0, 'push'), asst(10), asst(900), td(905, 80_000)]           // 15 min on a permission prompt
+  const asked = [user(1000, 'ask'), asst(1010, ask), asst(1300), td(1305, 120_000)]
+  expect(taskDurations(gap)).toEqual([80])
+  expect(taskDurations(asked)).toEqual([120])
+  expect(taskDurations(gap.slice(0, 3))).toEqual([])    // no turn_duration: the wait would count, drop it
+  expect(taskDurations(asked.slice(0, 3))).toEqual([])
 })
 
 test('a background job waking Claude continues the task, idle time paused', async ($, on) => {
