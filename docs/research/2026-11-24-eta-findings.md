@@ -156,7 +156,7 @@ the total stay put, and does own pace (steps left x pace x factor) beat the elap
 Installed 2026-11-25: marketplace `greg` (repo root), `claude plugin install greg-eta@greg --scope user`, reading
 from `mod/`. Sessions actually run a cached copy (`~/.claude/plugins/cache/greg/greg-eta/<version>`), so every
 change needs a version bump in `plugin.json` and then `claude plugin marketplace update greg` plus
-`claude plugin update greg-eta@greg` (now 0.2.8). Options `optimism=balanced`, `nudge=true` (saved as strings; the code tests `String(nudge)`). A fresh
+`claude plugin update greg-eta@greg` (now 0.2.10). Options `optimism=balanced`, `nudge=true` (saved as strings; the code tests `String(nudge)`; default false since 0.2.10). A fresh
 `claude -p "/eta"` session loads it. The installed copy keeps its own store,
 `~/.claude/plugins/store/greg-eta_greg-*.json` (keys `hist`, `load`, `tasks`); the dev copy's `greg-eta_inline-*`
 is separate. Since the 2026-11-25 review each record is its own key `task:<startMs>:<session id>` (parallel
@@ -237,6 +237,8 @@ Effort and model (the user asked: a separate history per model and effort level?
 
 ## Step countdown (2026-11-28): 0.2.7 counts down from the Task list
 
+Turned off in 0.2.10 (2026-12-01): it held less than the band on both machines; see the last section.
+
 Trigger: the user saw `ETA 3-4 min`, then the task was done, and the ETA never went down. Not a refresh bug: since
 0.2.5 the text changes every 10-20 s, and the band climbs by design (above). Numbers: `experiments/steps_replay.py`
 -> `experiments/results/steps_replay.txt`, main-thread tasks since 2026-11-25 (Task tools on): 115 tasks, 38 over
@@ -302,8 +304,25 @@ history's own units.
 - **0.2.9:** the clock pauses while `session.state` is `waiting` (permission prompt, dialog), counted once with a
   question; `taskDurations` keeps any task with `turn_duration` and filters only the wall-clock fallback. Records
   carry `v: 2`; `/eta`'s hit rate counts only those.
-- Open: the author's machine (89% on the old clock) is unchecked; its band may widen. Step factors refit here:
-  high 1.64 vs shipped 0.82, S2 59% vs band 64% on 22 tasks. `greg audit` keeps the old filter (post 1's numbers).
+- Step factors refit on the work PC: high 1.64 vs shipped 0.82, S2 59% vs band 64% on 22 tasks. `greg audit` keeps
+  the old filter (post 1's numbers).
+
+## Author's machine and the step countdown (2026-12-01, 0.2.10)
+
+Same scripts on the author's machine:
+- **Live records (old clock):** held 77% over 42 tasks, 151 min on screen (the 89% above was 18 tasks): 100% on
+  tasks ending by 6.5 min, 66% past it. The work PC's pattern, milder.
+- **Two clocks:** permission waits are rare here (auto mode): 3 of 44 tasks have `turn_duration` < 0.8x the live
+  clock, so the clock fix changes little.
+- **Band replay (sim2):** history as before 80%; 0.2.9's history 89% (670 tasks; 28% of tasks over 60 s run past
+  6.5 min vs 23% live). 0.2.9 brings the work PC to its aim (76%) and makes this machine cautious (89%): too wide,
+  the safe way to miss. Per-user scale, not a fix to ship blind.
+- **Step countdown, shipped factors** (`steps_replay.py` with 0.82 / 0.43 fixed): S2 held 67% vs the band's 75% on
+  21 Task-list tasks, and showed `ETA <1 min` with 2+ min left on 5 tasks (band: 0). Refit leave-one-out (2.30 /
+  0.79) reaches 74% but still 4 such tasks. Worse than the band on both machines.
+- **0.2.10:** the step countdown is off; the band alone shows. Steps are still logged (`todos`, `todos0`) for a refit
+  once other people's records arrive. The `nudge` instruction is now off by default (it gave other users nothing
+  they can see) and fires only on an explicit `true`; the author's machines keep it on in their settings.
 
 ## Out of date in the repo
 

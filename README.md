@@ -87,9 +87,35 @@ sees the transcripts Claude Code still keeps (old ones go after `cleanupPeriodDa
 anonymous summary: [paste it in Discussions](https://github.com/stavrosmachinima/deadline-greg/discussions). At 25
 shared cards I'll publish the combined numbers. Needs [uv](https://docs.astral.sh/uv/) and Python 3.10+.
 
-## How it works
+## In Claude Code
 
-You give it a task and a deadline. It checks the clock before every decision:
+Two plugins, one marketplace:
+
+```
+/plugin marketplace add stavrosmachinima/deadline-greg
+/plugin install deadline-greg@greg
+/plugin install greg-eta@greg
+```
+
+**`/greg 10m <task>`** gives your agent a deadline. It plans, guesses its own size (`Greg estimate: N tool calls`),
+sees the time left after each batch of tool calls, and can't call tools after zero. It ends with Done / Not done /
+What's left. `/greg stats` shows how your deadlines went. The log stays on your machine, with no prompt text. Needs
+`python3`.
+
+**greg-eta** shows the time left while a task runs, above the prompt: `⏳ ETA 3-4 min`. It reads your own past tasks
+from Claude Code's logs. It shows nothing in the first minute, where most tasks end, and the range goes up when a task
+runs long: with long-tailed task lengths that is the honest answer. It aims to hold 3 times in 4 (the `optimism`
+setting picks 70, 75 or 80%). Replayed on my two machines it held 76% and 89%. `/eta` shows how often it held for
+you. The `nudge` setting (off by default) asks Claude to keep a step list (TaskCreate, needs
+`CLAUDE_CODE_ENABLE_TODO_TOOLS=1`) and logs the steps for a later estimator; the range doesn't use them yet.
+
+Both are a beta, calibrated on one person. If you try them, `/eta feedback --history <text>` and
+`/greg feedback <text>` send me your numbers, never your prompts. That is the only way to learn whether it holds for
+anyone else.
+
+## How the research agent works
+
+The original hackathon build, a research agent with a deadline. You give it a task and a deadline. It checks the clock before every decision:
 
 ```
 1. Is the time enough?        → no: say so in ~10 s, with the minimum and recommended time
