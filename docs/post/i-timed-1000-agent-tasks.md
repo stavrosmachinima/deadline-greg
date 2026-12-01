@@ -80,9 +80,12 @@ If the finish time can't be predicted, it has to be set. That turns a forecastin
 you give the agent a time budget, and it fits the work to the budget. It plans for the time it has, gets told as
 the budget runs down, and hands over its best result when the time is up.
 
-The research agent in this repo, Deadline Greg, already starts from the deadline instead of an estimate: you give it
-the time, it picks how deep to go to fit it, and it says "no" up front when the time is too short to do anything
-honest.
+The `/greg` plugin in this repo does that for Claude Code: you give the agent the time, it sees the clock after each
+batch of tool calls, and it can't call tools after zero.
+
+*Update, December 2026:* an ETA up front still fails, but one shown while the task runs does not. greg-eta, the
+other plugin here, shows the time left from your own past tasks; replayed on two machines it held 76% and 89%
+against a 75% aim. See the [README](../../README.md) and the [ETA findings](../research/2026-11-24-eta-findings.md).
 
 What I haven't measured yet is how well an agent keeps a budget it commits to. The next experiment: before it
 starts, the agent commits to a step budget ("6 steps"), and I count how often it lands inside. Until that runs, I

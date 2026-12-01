@@ -1,7 +1,6 @@
 # secrets
 .env
 .env.*
-!.env.example
 *.pem
 *.key
 
@@ -13,24 +12,14 @@ __pycache__/
 venv/
 dist/
 build/
-.next/
 
 # editor / OS
 .idea/
 .vscode/
 .DS_Store
-runs/*
-!runs/golden/
-data/calibration.json
-
-# impeccable local output
-.impeccable/review/
-.impeccable/hook.cache.json
 
 # spike caches hold embeddings of private prompts; never commit
 *cache*.json
 
-# hyperframes tool state: holds absolute local paths
-brag-output/composition/.hyperframes/
 greg/uv.lock
 mod/.claude-plugin/types/
