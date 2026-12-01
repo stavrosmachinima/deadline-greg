@@ -1,6 +1,6 @@
 {
   "name": "deadline-greg",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "/greg 10m <task>: your agent gets a deadline, sees the clock, and can't use tools after it. Logs on-time and done, locally, no prompt text.",
   "author": { "name": "stavrosmachinima" },
   "license": "MIT"

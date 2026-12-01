@@ -4,6 +4,8 @@ Stdlib only. No network except `/greg feedback`, which posts the text, stats and
 Fails open: any error -> exit 0, nothing on stdout, one line in <data>/errors.
 Nothing written anywhere holds prompt text, paths or project names.
 """
+from __future__ import annotations  # `int | None` hints load on Python 3.9, macOS's /usr/bin/python3
+
 import hashlib
 import hmac
 import json
