@@ -24,7 +24,7 @@ from urllib.parse import quote_plus, urlencode
 
 MODES = ("off", "prompt", "countdown", "stop")
 WAKEUPS = ("<task-notification", "<agent-message", "<cross-session-message")  # spike 2026-11-25
-CMD = re.compile(r"^/(?:deadline-greg:)?greg(?:\s+(.*))?$", re.S)
+CMD = re.compile(r"^[/$](?:deadline-greg:)?greg(?:\s+(.*))?$", re.S)  # `$` is how Codex names a skill
 ALLOW_LATE = ("SubagentHandback", "TaskStop")  # denying the hand-back drops the subagent's report
 GRACE_S = 60  # the report gets a minute; past it the backstop ends the turn
 ISSUES = "https://github.com/stavrosmachinima/deadline-greg/issues/new"
@@ -135,8 +135,22 @@ def _ts(s) -> float | None:
         return None
 
 
+def _blocks(d: dict) -> list:
+    """One transcript line as Claude-style content blocks: Claude Code's main-chain records or a Codex rollout."""
+    if d.get("type") == "assistant" and not d.get("isSidechain"):
+        return d["message"].get("content") or []
+    p = d.get("payload") if d.get("type") == "response_item" else None
+    if not p:
+        return []
+    if p.get("type", "").endswith("_call"):  # function_call, custom_tool_call, local_shell_call, web_search_call
+        return [{"type": "tool_use"}]
+    if p.get("type") == "message" and p.get("role") == "assistant":
+        return [{"type": "text", "text": c.get("text")} for c in p.get("content") or []]
+    return []
+
+
 def scan_transcript(path: Path, start: float, deadline: float) -> dict:
-    """Main-chain assistant records since `start`: tool calls, calls after the deadline, the estimate, the model."""
+    """Assistant records since `start`: tool calls, calls after the deadline, the estimate, the model."""
     out = {"tool_calls": None, "after_deadline_calls": None, "estimate_calls": None, "model": None}
     try:
         f = open(path, errors="replace")
@@ -147,12 +161,13 @@ def scan_transcript(path: Path, start: float, deadline: float) -> dict:
         for line in f:
             try:
                 d = json.loads(line)
-                t = _ts(d.get("timestamp"))
-                msg = d.get("message")
-                if d.get("type") != "assistant" or d.get("isSidechain") or t is None or t < start \
-                        or not isinstance(msg, dict):
+                if d.get("type") == "turn_context":  # Codex writes the model once per turn
+                    out["model"] = d["payload"].get("model") or out["model"]
                     continue
-                for b in msg.get("content") or []:
+                t = _ts(d.get("timestamp"))
+                if t is None or t < start:
+                    continue
+                for b in _blocks(d):
                     if not isinstance(b, dict):
                         continue
                     if b.get("type") == "tool_use":
@@ -162,8 +177,9 @@ def scan_transcript(path: Path, start: float, deadline: float) -> dict:
                         m = ESTIMATE.search(b.get("text") or "")
                         if m:
                             out["estimate_calls"] = int(m[1])
-                out["model"] = msg.get("model") or out["model"]
-            except (ValueError, AttributeError):
+                if d.get("type") == "assistant" and not d.get("isSidechain"):
+                    out["model"] = d["message"].get("model") or out["model"]
+            except (ValueError, AttributeError, KeyError, TypeError):
                 continue
     out.update(tool_calls=calls, after_deadline_calls=late)
     return out
@@ -182,7 +198,7 @@ def close_task(data: Path, env: dict, state: dict, payload: dict, now: float, en
         "project": project_id(data, payload.get("cwd", "")), "mode": task["mode"],
         "deadline_s": round(task["deadline"] - task["start"]), "elapsed_s": round(finish - task["start"]),
         "on_time": overrun <= GRACE_S and not scan["after_deadline_calls"], "overrun_s": round(overrun),
-        **scan, "end": end,
+        **scan, "end": end, "agent": env.get("GREG_AGENT") or "claude-code",
     }
     append_log(log_path(data, env), line)
     task["logged"] = True
@@ -244,12 +260,12 @@ def stats_text(tasks: list[dict]) -> str:
     return " ".join(out)
 
 
-def feedback_meta(plugin: str, stats: str) -> str:
+def feedback_meta(plugin: str, stats: str, agent: str) -> str:
     try:
         version = json.loads((Path(__file__).resolve().parents[1] / ".claude-plugin/plugin.json").read_text())["version"]
     except (OSError, ValueError, KeyError):
         version = "?"
-    return f"{plugin} {version} · {platform.system()} {platform.machine()}\n\n{stats}"
+    return f"{plugin} {version} · {agent or 'claude-code'} · {platform.system()} {platform.machine()}\n\n{stats}"
 
 
 def feedback_url(plugin: str, text: str, meta: str) -> str:
@@ -286,7 +302,7 @@ def _feedback(data: Path, env: dict, tail: str) -> dict:
     if not text and not with_history:
         return _block("Tell Greg what: /greg feedback <text>. Add --history to send your task log too.")
     path = log_path(data, env)
-    meta = feedback_meta("deadline-greg", stats_text(read_log(path)))
+    meta = feedback_meta("deadline-greg", stats_text(read_log(path)), env.get("GREG_AGENT", ""))
     try:
         lines = newest_lines(path.read_text(errors="replace").splitlines()) if with_history else []
     except OSError:
@@ -358,13 +374,13 @@ def _start(data: Path, env: dict, state: dict, payload: dict, session: str, now:
     return {"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": ctx}}
 
 
-def _countdown(task: dict, now: float) -> dict | None:
+def _countdown(task: dict, now: float, event: str) -> dict | None:
     if task["mode"] not in ("countdown", "stop"):
         return None
     left = task["deadline"] - now
     text = (f"Greg: {int(left) // 60}m {int(left) % 60}s left." if left > 0
             else f"Greg deadline passed {int(-left)} s ago.")
-    return {"hookSpecificOutput": {"hookEventName": "PostToolBatch", "additionalContext": text}}
+    return {"hookSpecificOutput": {"hookEventName": event, "additionalContext": text}}
 
 
 def _pre_tool(task: dict, state: dict, payload: dict, now: float, data: Path, env: dict) -> dict | None:
@@ -382,14 +398,21 @@ def _pre_tool(task: dict, state: dict, payload: dict, now: float, data: Path, en
 
 
 def handle(event: str, payload: dict, now: float, data: Path, env: dict) -> dict | None:
+    out = _handle(event, payload, now, data, env)
+    if out and env.get("GREG_AGENT") == "codex":  # ponytail: one rename at the edge beats a name in every message
+        out = json.loads(json.dumps(out).replace("/greg", "$deadline-greg:greg"))
+    return out
+
+
+def _handle(event: str, payload: dict, now: float, data: Path, env: dict) -> dict | None:
     if event == "UserPromptSubmit":
         return _user_prompt(payload, now, data, env)
     state = load_state(data, payload.get("session_id", ""))
     task = state.get("task")
     if not task:
         return None
-    if event == "PostToolBatch":
-        return _countdown(task, now)
+    if event in ("PostToolBatch", "PostToolUse"):  # Codex has no PostToolBatch: it counts down after each tool
+        return _countdown(task, now, event)
     if event == "PreToolUse":
         return _pre_tool(task, state, payload, now, data, env)
     session = payload.get("session_id", "")
@@ -414,9 +437,10 @@ def handle(event: str, payload: dict, now: float, data: Path, env: dict) -> dict
 
 def main() -> None:
     event = sys.argv[1] if len(sys.argv) > 1 else "?"
+    env = dict(os.environ, GREG_AGENT=sys.argv[2]) if len(sys.argv) > 2 else dict(os.environ)  # codex | opencode
     data = Path(os.environ.get("CLAUDE_PLUGIN_DATA") or Path.home() / ".claude/plugins/data/deadline-greg")
     try:
-        out = handle(event, json.loads(sys.stdin.read()), time.time(), data, dict(os.environ))
+        out = handle(event, json.loads(sys.stdin.read()), time.time(), data, env)
         if out:
             print(json.dumps(out))
     except Exception as e:  # fail open: the session must never break because of Greg

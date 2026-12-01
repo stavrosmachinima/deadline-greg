@@ -208,7 +208,8 @@ def stop(session="s1", transcript_path="/nonexistent", bg=None):
 
 def test_scan_transcript(tmp_path):
     p = transcript(tmp_path, [t_tool(900), t_text(1001, "Plan.\nGreg estimate: 12 tool calls"), t_tool(1010),
-                              t_tool(1020, side=True), t_tool(1500), "{not json", t_tool(1700)])
+                              t_tool(1020, side=True), t_tool(1500), "{not json", t_tool(1700),
+                              {**t_tool(1800, side=True), "message": {"model": "sub-x", "content": []}}])
     assert g.scan_transcript(p, 1000, 1600) == {"tool_calls": 3, "after_deadline_calls": 1, "estimate_calls": 12,
                                                 "model": "claude-x"}
     assert g.scan_transcript(tmp_path / "missing", 1000, 1600)["tool_calls"] is None
@@ -406,3 +407,54 @@ def test_nl_starts_task(tmp_path):
     assert "Greg estimate: N tool calls" in ctx  # the skill isn't loaded, so the context carries its rules
     assert start(tmp_path, "the build takes 10 minutes", now=1100) is None
     assert g.load_state(tmp_path, "s1")["task"] is None  # plain prompt still interrupts
+
+
+# Codex: `$` skill prefix, rollout transcript, PostToolUse in place of PostToolBatch
+
+
+def test_dollar_prefix(tmp_path):
+    start(tmp_path, "$deadline-greg:greg 90s x")
+    assert g.load_state(tmp_path, "s1")["task"]["deadline"] == 1090
+    start(tmp_path, "$greg 2m x", session="b")
+    assert g.load_state(tmp_path, "b")["task"]["deadline"] == 1120
+
+
+def rollout(t, kind, **payload):
+    return {"timestamp": at(t), "type": kind, "payload": payload}
+
+
+def test_scan_codex_rollout(tmp_path):
+    p = transcript(tmp_path, [
+        rollout(990, "turn_context", model="gpt-x"),
+        rollout(900, "response_item", type="function_call", name="exec_command"),
+        rollout(1001, "response_item", type="message", role="user",
+                content=[{"type": "input_text", "text": "Greg estimate: 99"}]),
+        rollout(1002, "response_item", type="message", role="assistant",
+                content=[{"type": "output_text", "text": "Plan.\nGreg estimate: 5 tool calls"}]),
+        rollout(1010, "response_item", type="custom_tool_call", name="exec"),
+        rollout(1011, "response_item", type="custom_tool_call_output", output="ok"),
+        rollout(1700, "response_item", type="function_call", name="apply_patch"),
+    ])
+    assert g.scan_transcript(p, 1000, 1600) == {"tool_calls": 2, "after_deadline_calls": 1, "estimate_calls": 5,
+                                                "model": "gpt-x"}
+
+
+def test_codex_countdown_on_post_tool_use(tmp_path):
+    start(tmp_path)
+    out = run(tmp_path, "PostToolUse", tool(), 1228)["hookSpecificOutput"]
+    assert out == {"hookEventName": "PostToolUse", "additionalContext": "Greg: 6m 12s left."}
+
+
+def test_codex_names_its_command(tmp_path):
+    codex = {"GREG_AGENT": "codex"}
+    out = run(tmp_path, "UserPromptSubmit", ups("$deadline-greg:greg stats"), 1000, codex)
+    assert "$deadline-greg:greg 10m" in out["reason"] and "/greg" not in out["reason"]
+    start(tmp_path, env=codex)
+    line = run(tmp_path, "Stop", stop(), 1200, codex)["systemMessage"]
+    assert line.endswith("Was it done? $deadline-greg:greg yes | partly | no")
+    assert log_lines(tmp_path)[-1]["agent"] == "codex"
+
+
+def test_feedback_meta_names_the_agent():
+    assert g.feedback_meta("deadline-greg", "s", "codex").split(" · ")[1] == "codex"
+    assert g.feedback_meta("deadline-greg", "s", "").split(" · ")[1] == "claude-code"

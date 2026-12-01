@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/works%20with-Claude%20Code-111111?style=flat-square" alt="Works with Claude Code">
+  <img src="https://img.shields.io/badge/works%20with-Claude%20Code%20%7C%20opencode-111111?style=flat-square" alt="Works with Claude Code and opencode">
   <img src="https://img.shields.io/badge/your%20logs-stay%20on%20your%20machine-111111?style=flat-square" alt="Your logs stay on your machine">
   <img src="https://img.shields.io/badge/license-MIT-111111?style=flat-square" alt="MIT license">
 </p>
@@ -33,8 +33,9 @@ Your agent can't answer him. Ask it up front and it says "a few minutes". I time
 keyword, no project, no similar past prompt, no local model got an honest ETA below 12x the real time. Once the task
 is running, it gets answerable.
 
-Deadline Greg is two Claude Code plugins. **greg-eta** shows the time left above your prompt, from your own history.
-**`/greg`** goes the other way: Greg sets the time, and the agent fits the work to it.
+Deadline Greg is two plugins. **greg-eta** shows the time left above your Claude Code prompt, from your own
+history. **`/greg`** goes the other way: Greg sets the time, and the agent fits the work to it. `/greg` also runs in
+opencode.
 
 ## Numbers
 
@@ -123,8 +124,18 @@ shared cards I'll publish the combined numbers. Needs [uv](https://docs.astral.s
 
 Install one or both. Restart Claude Code after. `/greg` needs `python3` (3.9 or later).
 
-**Codex, opencode:** not yet. A port of `/greg` is in the works. greg-eta needs Claude Code's band above the
-prompt, which the others don't have.
+**opencode** (1.x; `/greg` only). Clone the repo, then add the adapter's full path to the `plugin` list in
+`~/.config/opencode/opencode.json`:
+
+```bash
+git clone https://github.com/stavrosmachinima/deadline-greg ~/deadline-greg
+```
+```json
+{ "plugin": ["/home/you/deadline-greg/plugin/opencode/greg.js"] }
+```
+
+Restart opencode. `/greg` works as in Claude Code; Greg's own answers (stats, the stop line) show as a toast. Needs
+`python3`. greg-eta stays Claude Code only: it needs the band above the prompt.
 
 Both plugins are a beta, calibrated on one person. If you try them, `/eta feedback --history <text>` and
 `/greg feedback <text>` send me your numbers, never your prompts. That is the only way to learn whether it holds for
@@ -157,7 +168,8 @@ names. The `/greg` log names projects by a keyed hash. `greg audit` is under 300
 [greg/](greg/). Read them before 3pm.
 
 **Only Claude Code?**
-For now. See [Install](#install).
+greg-eta, yes: it lives in Claude Code's band above the prompt. `/greg` also runs in opencode. See
+[Install](#install).
 
 **Why "Greg"?**
 Every company has one.
@@ -168,6 +180,7 @@ Every company has one.
 uv run --no-project --with pytest pytest plugin/tests -q   # /greg
 cd greg && uv run --with pytest pytest -q                  # greg audit
 cd mod && claude plugin test .                             # greg-eta
+node --test plugin/opencode/greg.test.js                   # /greg in opencode
 ```
 
 <details>
@@ -176,7 +189,7 @@ cd mod && claude plugin test .                             # greg-eta
 | Path | What it is |
 |---|---|
 | [mod/](mod/) | greg-eta: a Claude Code mod. The range is in [mod/hooks/eta.ts](mod/hooks/eta.ts), pure functions |
-| [plugin/](plugin/) | deadline-greg (`/greg`): one stdlib Python hook script and one skill |
+| [plugin/](plugin/) | deadline-greg (`/greg`): one stdlib Python hook script and one skill. [plugin/opencode/](plugin/opencode/) maps opencode's hooks onto the same script |
 | [greg/](greg/) | `greg audit`: stdlib only, no network |
 | [experiments/](experiments/) | The timing study and the ETA replays behind the numbers above |
 | [docs/](docs/) | The writeup, the ETA findings, design specs |
