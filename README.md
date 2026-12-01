@@ -106,8 +106,7 @@ What's left. `/greg stats` shows how your deadlines went. The log stays on your 
 from Claude Code's logs. It shows nothing in the first minute, where most tasks end, and the range goes up when a task
 runs long: with long-tailed task lengths that is the honest answer. It aims to hold 3 times in 4 (the `optimism`
 setting picks 70, 75 or 80%). Replayed on my two machines it held 76% and 89%. `/eta` shows how often it held for
-you. The `nudge` setting (off by default) asks Claude to keep a step list (TaskCreate, needs
-`CLAUDE_CODE_ENABLE_TODO_TOOLS=1`) and logs the steps for a later estimator; the range doesn't use them yet.
+you.
 
 Both are a beta, calibrated on one person. If you try them, `/eta feedback --history <text>` and
 `/greg feedback <text>` send me your numbers, never your prompts. That is the only way to learn whether it holds for

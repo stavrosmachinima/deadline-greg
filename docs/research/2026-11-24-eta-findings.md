@@ -156,7 +156,7 @@ the total stay put, and does own pace (steps left x pace x factor) beat the elap
 Installed 2026-11-25: marketplace `greg` (repo root), `claude plugin install greg-eta@greg --scope user`, reading
 from `mod/`. Sessions actually run a cached copy (`~/.claude/plugins/cache/greg/greg-eta/<version>`), so every
 change needs a version bump in `plugin.json` and then `claude plugin marketplace update greg` plus
-`claude plugin update greg-eta@greg` (now 0.2.10). Options `optimism=balanced`, `nudge=true` (saved as strings; the code tests `String(nudge)`; default false since 0.2.10). A fresh
+`claude plugin update greg-eta@greg` (now 0.2.11). Option `optimism=balanced` (`nudge` was removed in 0.2.11). A fresh
 `claude -p "/eta"` session loads it. The installed copy keeps its own store,
 `~/.claude/plugins/store/greg-eta_greg-*.json` (keys `hist`, `load`, `tasks`); the dev copy's `greg-eta_inline-*`
 is separate. Since the 2026-11-25 review each record is its own key `task:<startMs>:<session id>` (parallel
@@ -170,7 +170,7 @@ as deferred tools behind ToolSearch. The per-prompt nudge is gone (the user's ca
 A standing instruction now goes in once per session, the way ponytail does it: a classic `SessionStart` command
 hook in `mod/hooks/hooks.json` (startup|resume|clear|compact). `prompt.context` and `prompt.compose` are no use
 here: `cc-plugin-sec-default` bypasses both for user-tier plugins (debug log: `prompt.context bypassed`). The
-`nudge` option still turns it off (`CLAUDE_PLUGIN_OPTION_NUDGE`, checked live both ways). Each
+`nudge` option turned it off (`CLAUDE_PLUGIN_OPTION_NUDGE`); 0.2.11 removed the hook and the option. Each
 TaskCreate/TaskUpdate adds a `todos` snapshot `[active s, done, total]`. Counts are per session, like the Task
 list, so a plan made in one prompt and finished in the next reads right. `/clear` gives a new session id (and Task list) without `session.start`, so the counts reset on a changed id in `turn.start`. Verified live: `[2,0,1] ... [6,2,2]`. Spike 2 finding to report: how often Claude
 calls them on multi-step tasks (records with todos ÷ records with, say, 5+ tools and 60+ s active). Progress: `/eta` prints the
@@ -321,8 +321,9 @@ Same scripts on the author's machine:
   21 Task-list tasks, and showed `ETA <1 min` with 2+ min left on 5 tasks (band: 0). Refit leave-one-out (2.30 /
   0.79) reaches 74% but still 4 such tasks. Worse than the band on both machines.
 - **0.2.10:** the step countdown is off; the band alone shows. Steps are still logged (`todos`, `todos0`) for a refit
-  once other people's records arrive. The `nudge` instruction is now off by default (it gave other users nothing
-  they can see) and fires only on an explicit `true`; the author's machines keep it on in their settings.
+  once other people's records arrive. 0.2.11 removes the `nudge` option: it only fed that refit, at a cost
+  in tokens to whoever turned it on. Task lists still log steps, but the third of tasks with a list was
+  measured with the nudge on; without it (and without `CLAUDE_CODE_ENABLE_TODO_TOOLS=1`) expect few or none.
 
 ## Out of date in the repo
 
