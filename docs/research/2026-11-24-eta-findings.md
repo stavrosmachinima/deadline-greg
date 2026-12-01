@@ -284,6 +284,27 @@ feedback carries the sender's number.
 - **Author's machine, 0.2.5+ records:** held 89% over 18 tasks and 56 min on screen, against a 75% aim. That hints
   the band is too wide here (as the high-effort 85% above did), but 18 tasks is thin; read it again past ~50.
 
+## Work PC: two clocks (2026-12-01, 0.2.9)
+
+The work PC's 0.2.5+ records held **54%** (90 tasks, 264 min on screen): 98% on tasks ending by 6.5 min, 21% on
+longer ones, which hold 57% of the on-screen time. The replays above said 76%, because they score the band in the
+history's own units.
+
+- **Cause:** the history sums `turn_duration`, and Claude Code leaves waits on the person out of it, permission
+  prompts included (untimed Bash calls of 744-842 s, a `git commit` and a `cat >` held on approval, logged as
+  42-77 s). The live clock paused only for questions, and 0.2.5's comment claimed the opposite. 29 of 91 tasks:
+  `turn_duration` < 0.8x the live clock; none above 1.2x.
+- **Second effect:** the history dropped tasks with a 10+ min gap or a question, waits `turn_duration` already
+  leaves out, so it lost the long tasks: 12% of tasks over 60 s ran past 6.5 min, against 28% live.
+- **Replay** of the band on the live tasks, history minus the task's own session, nothing fitted
+  (`experiments/work_pc/`): as shipped 55% (live: 54%); clock without permission waits 66%; plus history keeping
+  tasks that have `turn_duration` 76%.
+- **0.2.9:** the clock pauses while `session.state` is `waiting` (permission prompt, dialog), counted once with a
+  question; `taskDurations` keeps any task with `turn_duration` and filters only the wall-clock fallback. Records
+  carry `v: 2`; `/eta`'s hit rate counts only those.
+- Open: the author's machine (89% on the old clock) is unchecked; its band may widen. Step factors refit here:
+  high 1.64 vs shipped 0.82, S2 59% vs band 64% on 22 tasks. `greg audit` keeps the old filter (post 1's numbers).
+
 ## Out of date in the repo
 
 - `docs/superpowers/specs/2026-11-24-greg-deadline-plugin-design.md` lines 8-10: "that ceiling is noise inside each
