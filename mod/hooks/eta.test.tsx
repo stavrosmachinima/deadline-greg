@@ -109,36 +109,29 @@ function steps($: any) {
   }
 }
 
-test('steps count the ETA down; the elapsed band before the first, after the last, and once the countdown runs out', async ($, on) => {
-  const { clock } = world(on)
+// The step countdown (0.2.7-0.2.9) held less than the band on both machines and showed 'ETA <1 min' with minutes
+// left on 5 of 21 tasks (steps_replay, 2026-12-01). Steps are still logged for a later refit; the band alone shows.
+test('steps are logged, not shown: the range stays the elapsed band', async ($, on) => {
+  const { clock, records } = world(on)
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   await clock.settle()
   const s = steps($)
   await $.turn.start({ text: 'plan it', turnId: 't6' })
   await s.create(5)
-  await clock.advance(60_000)
-  expect(await band($)).toBe('⏳ ETA 4-6 min')     // a plan, no step done yet: the elapsed band
-  await clock.advance(40_000)
-  await s.done('1')                               // 100 s a step
   await clock.advance(100_000)
-  await s.done('2')                               // 200 s, 3 left: 300 s; x0.43 / x0.82
-  expect(await band($)).toBe('⏳ ETA 2-4 min')     // the elapsed band says 3-4 here
+  await s.done('1')
   await clock.advance(100_000)
-  await s.done('3')                               // 300 s, 2 left: 200 s
-  expect(await band($)).toBe('⏳ ETA 1-3 min')     // band: 'running · 5m'
-  await clock.advance(50_000)
-  expect(await band($)).toBe('⏳ ETA 1-2 min')     // counts down between steps: 150 s
-  await clock.advance(160_000)                    // 510 s: the 200 s ran out with no step done
-  expect(await band($)).toBe('⏳ running · 9m')
-  await clock.advance(10_000)
-  await s.done('4')                               // 520 s, 1 left: 130 s
-  expect(await band($)).toBe('⏳ ETA <2 min')
-  await clock.advance(10_000)
-  await s.done('5')                               // all done: the wrap-up after a plan can run 10 min
-  expect(await band($)).toBe('⏳ running · 9m')
+  await s.done('2')                               // 100 s a step, 3 left: the countdown said 2-4 min
+  expect(await band($)).toBe('⏳ ETA 3-4 min')
+  await clock.advance(100_000)
+  await s.done('3')                               // the countdown said 1-3 min
+  expect(await band($)).toBe('⏳ running · 5m')
+  await $.turn.complete({ answer: 'done', durationMs: 0, isAborted: false, turnId: 't6', reason: 'answer' })
+  expect(records()[0].todos.map((x: number[]) => x.slice(1)))
+    .toEqual([[0, 1], [0, 2], [0, 3], [0, 4], [0, 5], [1, 5], [2, 5], [3, 5]])  // [done, total] at each call
 })
 
-test("a plan carried over from an earlier prompt: only this task's steps set its pace", async ($, on) => {
+test('a plan carried over from an earlier prompt logs its done / total at the start', async ($, on) => {
   const { clock, records } = world(on)
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   await clock.settle()
@@ -150,13 +143,10 @@ test("a plan carried over from an earlier prompt: only this task's steps set its
   await s.done('2')
   await $.turn.complete({ answer: 'half', durationMs: 0, isAborted: false, turnId: 't7', reason: 'answer' })
   await $.turn.start({ text: 'go on', turnId: 't8' })
-  await clock.advance(60_000)
-  expect(await band($)).toBe('⏳ ETA 4-6 min')     // two done, but not in this task: the elapsed band
-  await clock.advance(60_000)
-  await s.done('3')                               // 1 step in 120 s, 1 left; counting all 3 would say '<1 min'
-  expect(await band($)).toBe('⏳ ETA <2 min')
+  await clock.advance(120_000)
+  await s.done('3')
   await $.turn.complete({ answer: 'done', durationMs: 0, isAborted: false, turnId: 't8', reason: 'answer' })
-  expect(records().map(r => r.todos0)).toEqual([[0, 0], [2, 4]])  // done / total at the start, for refitting
+  expect(records().map(r => r.todos0)).toEqual([[0, 0], [2, 4]])  // for a refit
 })
 
 test('a task records the model and effort of its first main request', async ($, on) => {
