@@ -23,3 +23,7 @@ build/
 
 greg/uv.lock
 mod/.claude-plugin/types/
+
+# working notes and agent design docs: local only
+tasks/
+docs/superpowers/

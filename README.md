@@ -192,7 +192,7 @@ node --test plugin/opencode/greg.test.js                   # /greg in opencode
 | [plugin/](plugin/) | deadline-greg (`/greg`): one stdlib Python hook script and one skill. [plugin/opencode/](plugin/opencode/) maps opencode's hooks onto the same script |
 | [greg/](greg/) | `greg audit`: stdlib only, no network |
 | [experiments/](experiments/) | The timing study and the ETA replays behind the numbers above |
-| [docs/](docs/) | The writeup, the ETA findings, design specs |
+| [docs/](docs/) | The writeup and the ETA findings |
 
 </details>
 

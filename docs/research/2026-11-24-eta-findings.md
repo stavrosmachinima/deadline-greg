@@ -115,7 +115,7 @@ Implementation: a Claude Code mod (a plugin with a TypeScript hooks module; see 
 - Rejected: a classic statusLine script + Python hooks (users must edit settings.json; clashes with status lines they
   already have); the agent's own ETA (agents' own intervals cover at most 47%, BAGEN).
 
-Prototype first (~half a day), then write the plan in `tasks/todo.md` and check in with the user
+Prototype first (~half a day), then write the plan:
 1. Mod spike: a status entry updating on a timer in 2.1.331; the oldest Claude Code version that runs mods; whether
    `$.fs` can read past transcripts.
 2. Plan spike: ~20 real tasks with the nudge. Does the TodoWrite total stay put? Rerun the own-pace check on real
@@ -327,13 +327,6 @@ Same scripts on the author's machine:
 
 ## Out of date in the repo
 
-- `docs/superpowers/specs/2026-11-24-greg-deadline-plugin-design.md` lines 8-10: "that ceiling is noise inside each
-  task, not weak methods" -> missing information at prompt time (see Verdict).
-- Same spec, line 19-20: "Nobody publishes this" -> arXiv 2611.21614 (below) measured budget enforcement vs placebo.
-  It covers token caps on open models, not wall-clock deadlines in Claude Code, so a narrower claim may still hold.
-  It is also a risk for "Greg beats a plain timeout".
-- Same spec, Non-goals line 47 ("ETA prediction work of any kind beyond logging the agent's own estimate") and flow
-  step 1 ("Bad or missing time -> block with the usage line"): both change if the recommendations above are taken.
 - `docs/post/i-timed-1000-agent-tasks.md` line 79 and `README.md` line 72 ("If the finish time can't be predicted"):
   true up front; consider "can't be predicted before it starts".
 
