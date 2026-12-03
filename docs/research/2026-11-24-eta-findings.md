@@ -325,11 +325,6 @@ Same scripts on the author's machine:
   in tokens to whoever turned it on. Task lists still log steps, but the third of tasks with a list was
   measured with the nudge on; without it (and without `CLAUDE_CODE_ENABLE_TODO_TOOLS=1`) expect few or none.
 
-## Out of date in the repo
-
-- `docs/post/i-timed-1000-agent-tasks.md` line 79 and `README.md` line 72 ("If the finish time can't be predicted"):
-  true up front; consider "can't be predicted before it starts".
-
 ## Sources (papers and claude-eta opened and checked 2026-11-24)
 
 - [arXiv 2604.22750](https://arxiv.org/abs/2604.22750): re-runs of one SWE-bench task, priciest ~2x the cheapest

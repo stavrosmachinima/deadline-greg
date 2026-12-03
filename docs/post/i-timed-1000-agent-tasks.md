@@ -76,9 +76,9 @@ calls when the real median was 3 (rank correlation 0.23 with the real count).
 
 ## 5. So don't ask. Set it.
 
-If the finish time can't be predicted, it has to be set. That turns a forecasting problem into a control problem:
-you give the agent a time budget, and it fits the work to the budget. It plans for the time it has, gets told as
-the budget runs down, and hands over its best result when the time is up.
+If the finish time can't be predicted before the task starts, it has to be set. That turns a forecasting problem into
+a control problem: you give the agent a time budget, and it fits the work to the budget. It plans for the time it
+has, gets told as the budget runs down, and hands over its best result when the time is up.
 
 The `/greg` plugin in this repo does that for Claude Code: you give the agent the time, it sees the clock after each
 batch of tool calls, and it can't call tools after zero.
