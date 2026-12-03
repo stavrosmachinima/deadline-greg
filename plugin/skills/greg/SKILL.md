@@ -6,8 +6,8 @@ argument-hint: <time like 90s, 10m, 1h> <task>  | stats | feedback [--history] <
 ---
 
 The user set a deadline for this task. A hook already started the clock and told you the deadline; the first word
-of the arguments may be that time, so ignore it. Hooks report the time left after each batch of tool calls, and
-after the deadline tool calls are refused.
+of the arguments may be that time, so ignore it. Hooks report the time left after each batch of tool calls. After
+the deadline, Greg blocks every tool call.
 
 Task: $ARGUMENTS
 

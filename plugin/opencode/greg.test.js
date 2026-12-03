@@ -87,7 +87,7 @@ test("past the deadline tool calls are refused; past the grace minute the turn i
   };
   const call = () => h["tool.execute.before"]({ tool: "bash", sessionID: "s3", callID: "c" }, { args: {} });
   moveDeadline(5);
-  await assert.rejects(call(), /Greg deadline .* has passed\. Tool calls are refused\./);
+  await assert.rejects(call(), /Greg deadline .* has passed\. Greg now blocks every tool call\./);
   assert.deepEqual(aborted, []);
   moveDeadline(61);
   await assert.rejects(call(), /has passed/);

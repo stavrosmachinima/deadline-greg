@@ -49,8 +49,9 @@ _AMOUNT = r"(\d+)\s*-?\s*(s|secs?|seconds?|m|mins?|minutes?|h|hrs?|hours?)\b"
 NL_BEFORE = re.compile(r"\b(?:you(?:'ve|\s+have)?\s+got|you(?:\s+only)?\s+have|within|in\s+under|in\s+less\s+than"
                        r"|deadline(?:\s+of|\s+is|:)?|time\s*limit(?:\s+of|\s+is|:)?)\s+" + _AMOUNT, re.I)
 NL_AFTER = re.compile(r"\b" + _AMOUNT + r"\s+(?:deadline|time\s*limit)\b", re.I)
-NL_RULES = (" Before you start, write one line `Greg estimate: N tool calls`. End with a short report:"
-            " Done, Not done, What's left and how to finish.")
+# ponytail: STE100 wording (one action per sentence, report parts as a numbered list) so the agent can't misread it.
+NL_RULES = (" Before you start, write one line: `Greg estimate: N tool calls`. At the end, write a short report"
+            " with three parts:\n1. Done.\n2. Not done.\n3. What is left and how to finish it.")
 
 
 def nl_deadline(prompt: str) -> int | None:
@@ -369,7 +370,7 @@ def _start(data: Path, env: dict, state: dict, payload: dict, session: str, now:
         return None
     ctx = f"Greg deadline {_clock(task['deadline'])} (local), {_span(secs)} after start."
     if mode == "stop":
-        ctx += f" Tool calls after {_clock(task['deadline'])} are refused."
+        ctx += f" Greg blocks every tool call after {_clock(task['deadline'])}."
     ctx += extra
     return {"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": ctx}}
 
@@ -387,7 +388,7 @@ def _pre_tool(task: dict, state: dict, payload: dict, now: float, data: Path, en
     if task["mode"] != "stop" or now <= task["deadline"] or payload.get("tool_name") in ALLOW_LATE:
         return None
     out = {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
-           "permissionDecisionReason": f"Greg deadline {_clock(task['deadline'])} has passed. Tool calls are refused."}}
+           "permissionDecisionReason": f"Greg deadline {_clock(task['deadline'])} has passed. Greg now blocks every tool call."}}
     if now > task["deadline"] + GRACE_S:
         # Stop never fires after continue:false (spike item 10), so the task is logged here, once.
         if not task.get("logged"):

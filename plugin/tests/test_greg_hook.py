@@ -40,7 +40,8 @@ def test_parse_time():
 
 def test_start_sets_deadline(tmp_path):
     out = start(tmp_path)
-    assert "10 min" in out["hookSpecificOutput"]["additionalContext"]
+    ctx = out["hookSpecificOutput"]["additionalContext"]
+    assert "10 min" in ctx and "blocks every tool call" in ctx
     task = g.load_state(tmp_path, "s1")["task"]
     assert task["deadline"] == 1600 and task["mode"] == "stop"
 
@@ -65,7 +66,7 @@ def test_mode_off_and_prompt(tmp_path):
     assert start(tmp_path, env={"GREG_MODE": "off"}) is None
     out = start(tmp_path, session="s2", env={"GREG_MODE": "prompt"})
     ctx = out["hookSpecificOutput"]["additionalContext"]
-    assert "10 min" in ctx and "refused" not in ctx
+    assert "10 min" in ctx and "blocks" not in ctx
 
 
 def test_wakeup_keeps_task(tmp_path):
