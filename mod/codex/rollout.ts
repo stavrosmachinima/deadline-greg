@@ -1,6 +1,7 @@
 // Past task durations and the running task from Codex rollout files (~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl).
 // Reads only task start/end events; prompt text and paths in the files are never kept.
-import { readdirSync, readFileSync } from 'node:fs'
+import { closeSync, openSync, readdirSync, readSync, statSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 
 const KEEP = 600  // same window as the Claude Code mod
@@ -30,10 +31,28 @@ export function codexDurations(lines: Iterable<string>): { start: number; d: num
   return out
 }
 
-export function runningSince(lines: string[]): number | null {
-  let since: number | null = null
+// since: the state carried over from lines already read
+export function runningSince(lines: Iterable<string>, since: number | null = null): number | null {
   for (const p of taskEvents(lines)) since = p.type === 'task_started' ? p.started_at ?? null : null
   return since
+}
+
+export type Tail = { path: string; offset: number; rest: Buffer; since: number | null }
+
+// Reads only the bytes appended since the last call. A line without its newline yet waits in rest, as bytes,
+// so a character cut in two by the writer is decoded once whole.
+export function follow(t: Tail): Tail {
+  const size = statSync(t.path).size
+  if (size < t.offset) t = { path: t.path, offset: 0, rest: Buffer.alloc(0), since: null }  // file rewritten
+  if (size === t.offset) return t
+  const buf = Buffer.alloc(size - t.offset)
+  const fd = openSync(t.path, 'r')
+  let n: number
+  try { n = readSync(fd, buf, 0, buf.length, t.offset) } finally { closeSync(fd) }
+  const all = Buffer.concat([t.rest, buf.subarray(0, n)])
+  const cut = all.lastIndexOf(0x0a) + 1
+  const since = runningSince(all.subarray(0, cut).toString('utf8').split('\n'), t.since)
+  return { path: t.path, offset: t.offset + n, rest: all.subarray(cut), since }
 }
 
 function rollouts(home: string): string[] {
@@ -42,9 +61,11 @@ function rollouts(home: string): string[] {
     .filter(f => basename(f).startsWith('rollout-') && f.endsWith('.jsonl')).map(f => join(dir, f))
 }
 
-export function loadCodexHistory(home: string): number[] {
+// Async, one file at a time: the status line keeps answering between files (a full load is ~1 s on 258 MB).
+export async function loadCodexHistory(home: string): Promise<number[]> {
   try {
-    const tasks = rollouts(home).flatMap(f => codexDurations(readFileSync(f, 'utf8').split('\n')))
+    const tasks: { start: number; d: number }[] = []
+    for (const f of rollouts(home)) tasks.push(...codexDurations((await readFile(f, 'utf8')).split('\n')))
     return tasks.sort((a, b) => b.start - a.start).slice(0, KEEP).map(t => t.d)
   } catch { return [] }
 }

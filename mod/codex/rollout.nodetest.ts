@@ -1,9 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { appendFileSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { codexDurations, loadCodexHistory, rolloutFor, runningSince } from './rollout.ts'
+import { codexDurations, follow, loadCodexHistory, rolloutFor, runningSince } from './rollout.ts'
 
 const ev = (payload: object) => JSON.stringify({ timestamp: '2026-12-02T16:41:31.323Z', type: 'event_msg', payload })
 const started = (at: number, trigger?: string) =>
@@ -54,11 +54,25 @@ test('rolloutFor finds the thread in an older date folder', () => {
   assert.equal(rolloutFor(home, 'nope'), null)
 })
 
-test('loadCodexHistory: newest tasks across files; empty home gives []', () => {
+test('follow reads only what was appended, across a line cut mid-character', () => {
+  const f = join(mkdtempSync(join(tmpdir(), 'codex-tail-')), 'rollout.jsonl')
+  const end = Buffer.from(ev({ type: 'task_complete', started_at: 1000, completed_at: 1090, last_agent_message: 'έτοιμο' }) + '\n')
+  const cut = end.indexOf(Buffer.from('έ')) + 1  // inside the two bytes of 'έ'
+  writeFileSync(f, Buffer.concat([Buffer.from(started(1000) + '\n'), end.subarray(0, cut)]))
+  let t = follow({ path: f, offset: 0, rest: Buffer.alloc(0), since: null })
+  assert.equal(t.since, 1000)
+  appendFileSync(f, end.subarray(cut))
+  t = follow(t)
+  assert.equal(t.since, null)
+  appendFileSync(f, started(2000) + '\n' + ev({ type: 'token_count' }) + '\n')
+  assert.equal(follow(t).since, 2000)
+})
+
+test('loadCodexHistory: newest tasks across files; empty home gives []', async () => {
   const home = mkdtempSync(join(tmpdir(), 'codex-home-'))
-  assert.deepEqual(loadCodexHistory(home), [])
+  assert.deepEqual(await loadCodexHistory(home), [])
   mkdirSync(join(home, 'sessions/2026/12/01'), { recursive: true })
   writeFileSync(join(home, 'sessions/2026/12/01/rollout-a.jsonl'), [started(100), done(100, 200, 100_000)].join('\n'))
   writeFileSync(join(home, 'sessions/2026/12/01/rollout-b.jsonl'), [started(500), done(500, 530, 30_000)].join('\n'))
-  assert.deepEqual(loadCodexHistory(home), [30, 100])
+  assert.deepEqual(await loadCodexHistory(home), [30, 100])
 })

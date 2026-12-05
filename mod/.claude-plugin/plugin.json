@@ -1,6 +1,6 @@
 {
   "name": "greg-eta",
-  "version": "0.2.11",
+  "version": "0.3.0",
   "description": "Shows a time-left range for the running task above the prompt, from your own task history.",
   "userConfig": {
     "optimism": {
