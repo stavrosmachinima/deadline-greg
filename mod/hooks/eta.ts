@@ -1,7 +1,7 @@
 // Pure parts: transcript lines -> task durations, and (elapsed, history) -> status text.
 // Port of greg/src/greg/transcripts.py `_file_turns` plus the filters of experiments/first_minute.py.
 
-export const MIN_SHOW_S = 60   // 73% of tasks end inside the first minute: show nothing before it
+export const MIN_SHOW_S = 60   // 73% of tasks end inside the first minute: no claim before it, only a bare mark
 export const MIN_HISTORY = 20  // fewer tasks still running at this elapsed time -> no range, just elapsed
 export const LOW_P = 0.5       // low end: the typical case
 export const HIGH_P: Record<string, number> = { cautious: 0.8, balanced: 0.75, bold: 0.7 }  // high end, by the optimism setting
@@ -96,7 +96,8 @@ const doneBy = (now: number, s: number) => {
  * was dropped in 0.2.10; the steps are still logged for a refit (experiments/steps_replay.py).
  */
 export function status(elapsed: number, history: number[], hiP = 0.75, now = Date.now()) {
-  if (elapsed < MIN_SHOW_S) return { text: undefined, bounds: null }
+  // '' = running, nothing to claim yet: renderers draw a bare ⏳, as a blank footer reads as a broken plugin
+  if (elapsed < MIN_SHOW_S) return { text: '', bounds: null }
   const b = bounds(elapsed, history, hiP)
   if (!b) return { text: `running · ${mins(elapsed)}m`, bounds: b }
   const hi = b.hi - elapsed, lo = b.lo - elapsed  // both > 0: every task in the band ran longer than `elapsed`

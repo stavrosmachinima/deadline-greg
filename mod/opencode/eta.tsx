@@ -33,7 +33,7 @@ export default {
               const last = [...api.state.session.messages(sid)].reverse().find((m: any) => m.role === 'user')
               if (!last?.time?.created) return ''
               const t = status((now() - last.time.created) / 1000, history, 0.75, now()).text
-              return t ? `⏳ ${t}` : ''
+              return t ? `⏳ ${t}` : '⏳'
             } catch { return '' }
           }
           return <text fg={ctx.theme.textMuted}>{text()}</text>

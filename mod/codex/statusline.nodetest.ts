@@ -22,6 +22,7 @@ function fixture(): string {
   writeFileSync(join(day('2026/11/01'), 'rollout-2026-11-01T00-00-00-hist-0.jsonl'), hist.join('\n') + '\n')
   writeFileSync(join(day('2026/12/02'), 'rollout-2026-12-02T00-00-00-open-1.jsonl'), ev({ type: 'task_started', started_at: NOW - 100 }) + '\n')
   writeFileSync(join(day('2026/12/02'), 'rollout-2026-12-02T00-01-00-open-2.jsonl'), ev({ type: 'task_started', started_at: NOW - 165 }) + '\n')
+  writeFileSync(join(day('2026/12/02'), 'rollout-2026-12-02T00-02-00-open-3.jsonl'), ev({ type: 'task_started', started_at: NOW - 20 }) + '\n')
   return home
 }
 
@@ -92,6 +93,10 @@ test('a working thread shows its ETA; each thread has its own elapsed', async ()
   assert.equal(one.children[0], want(100))
   assert.equal(two.children[0], want(165))
   assert.notEqual(one.children[0], two.children[0])
+})
+
+test('first minute: a bare hourglass, so the provider is seen working before any range', async () => {
+  assert.equal((await main.read('open-3', 'working')).children[0], '⏳')
 })
 
 test('nothing when the thread is not running or not found', async () => {

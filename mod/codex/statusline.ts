@@ -45,7 +45,7 @@ function footer(snap: any): object | null {
   tails.set(id, t)
   if (t.since === null) return null
   const text = status(Date.now() / 1000 - t.since, history, 0.75).text
-  return text ? { type: 'text', props: { color: 'status-progress' }, children: [`⏳ ${text}`] } : null
+  return { type: 'text', props: { color: 'status-progress' }, children: [text ? `⏳ ${text}` : '⏳'] }
 }
 
 function answer(m: any): object | undefined {

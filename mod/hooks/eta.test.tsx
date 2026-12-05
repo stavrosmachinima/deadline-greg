@@ -47,7 +47,7 @@ const BAND = {
 /** The band's text, or undefined when the mod draws nothing of its own. */
 async function band($: any): Promise<string | undefined> {
   const ui = await $.ui.mount(BAND)
-  const t = await ui.find({ type: 'Text', text: /ETA|running/ })
+  const t = await ui.find({ type: 'Text', text: /⏳/ })
   await ui.unmount()
   return t?.text
 }
@@ -61,7 +61,7 @@ test('range follows the tasks still running, none past the history; task logged'
 
   await $.turn.start({ text: 'do it', turnId: 't1' })
   await clock.advance(50_000)
-  expect(await band($)).toBe(undefined)        // nothing in the first minute
+  expect(await band($)).toBe('⏳')             // first minute: a bare mark, no claim yet, but the mod is seen working
   await clock.advance(10_000)                  // 60 s: all 41 tasks > 60 s; median 280, 75% 390
   expect(await band($)).toBe('⏳ ETA 4-6 min')
   // 200 s: tasks still running have median 350, 75% 420. A frozen 60 s band said 'ETA 1-3 min' here: right less
