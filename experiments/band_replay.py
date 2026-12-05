@@ -3,8 +3,8 @@ until 600 tasks, parsed like `taskDurations`. Leave-one-out: each task over 60 s
 refresh) against the other tasks. Part 1: display rules (0.2.4 froze the first range and only let it shrink; 0.2.5
 recomputes it each tick). Part 2: does a signal known at runtime (effort, model, ...) improve the 0.2.5 band?
 Reruns drift as transcripts grow; tasks still running count with their time so far, as in the mod.
-Run: python3 experiments/band_replay.py"""
-import bisect, collections, glob, json, math, os, re, statistics as st
+Run: python3 experiments/band_replay.py [--durations FILE]  (FILE: a JSON list of seconds from another agent)"""
+import bisect, collections, glob, json, math, os, re, statistics as st, sys
 from datetime import datetime
 
 MIN_SHOW, MIN_HIST, LOW_P, HIGH_P, TARGET, TICK = 60, 20, .5, .75, 600, 10  # eta.ts, register.tsx (balanced)
@@ -77,13 +77,19 @@ def tasks_of(path):
     return out
 
 
-files = sorted(glob.glob(os.path.expanduser('~/.claude/projects/*/*.jsonl')), key=os.path.getmtime, reverse=True)
-T, n_files = [], 0
-for f in files:  # register.tsx: newest first, stop once 600 tasks are in
-    if len(T) >= TARGET:
-        break
-    T += tasks_of(f)
-    n_files += 1
+DUR = sys.argv[sys.argv.index('--durations') + 1] if '--durations' in sys.argv else None
+if DUR:  # another agent's history (opencode, Codex): durations only, so Part 1 only
+    T = [{'d': s} for s in json.load(open(DUR))]
+    source = f"{len(T)} tasks from {os.path.basename(DUR)}"
+else:
+    files = sorted(glob.glob(os.path.expanduser('~/.claude/projects/*/*.jsonl')), key=os.path.getmtime, reverse=True)
+    T, n_files = [], 0
+    for f in files:  # register.tsx: newest first, stop once 600 tasks are in
+        if len(T) >= TARGET:
+            break
+        T += tasks_of(f)
+        n_files += 1
+    source = f"{len(T)} tasks from the {n_files} newest transcripts"
 ALL = sorted(x['d'] for x in T)
 LONG = [x for x in T if x['d'] > MIN_SHOW]
 mins = lambda s: max(1, math.floor(s / 60 + .5))  # eta.ts mins (JS Math.round)
@@ -150,7 +156,7 @@ def replay(pick, hi_p, every):
     return held / numbered, 1 - numbered / ticks, lied / len(LONG), climbs / len(LONG), by_len
 
 
-print(f"{len(T)} tasks from the {n_files} newest transcripts, {len(LONG)} over 60 s\n")
+print(f"{source}, {len(LONG)} over 60 s\n")
 print("Part 1: display rules. held = the high end covered the real end, over ticks showing a number (target 75%).\n"
       "no number = ticks showing 'running · 7m'. false <1 min = tasks that showed 'ETA <1 min' with 2+ min left.\n"
       "climbs = times per task the high end shown went up. Last column: what each rule shows at 60 s.\n")
@@ -162,6 +168,8 @@ for name, pick, hi_p, every in RULES:
     print('    ' + ' | '.join(f"{k}: held {r[2] / r[1]:.0%}, number on {r[1] / r[0]:.0%} of ticks" for k, r in by_len.items()))
 print('\nB on the full history, at each elapsed minute:\n    ' +
       ' | '.join(f"{t // 60}m {label(fresh(ALL, t), t)}" for t in range(60, 481, 60)))
+if DUR:
+    sys.exit()  # Part 2 needs effort, model and project, which only Claude transcripts carry
 
 # Part 2: signals known at runtime
 EG = lambda x: {'max': 'xhigh/max', 'xhigh': 'xhigh/max', 'high': 'high', 'medium': 'low/medium',
