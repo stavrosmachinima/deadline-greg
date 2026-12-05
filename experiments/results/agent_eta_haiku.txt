@@ -1,0 +1,49 @@
+602 tasks, 602 with an agent answer (0 failed this run), 175 of those over 60 s. Cost of the answers: $0.32 at list price.
+
+Up front. held = the real time was within the 75% / 90% time. x too wide = median of 90% time / real time.
+median miss = typical factor between the median given and the real time; bias above 1x = guesses too long.
+skill = pinball loss on log(time) at 50/75/90% against history; above 0 is better.
+
+All tasks:
+                                 held 75% held 90% 90% x too wide median miss   bias  skill
+history (all other tasks)             75%      90%           7.8x        2.6x  1.00x  +0.0%
+agent (haiku asked)                   75%      85%           4.2x        2.8x  1.64x  -3.2%
+hybrid (agent median x history)       75%      90%           8.0x        2.6x  1.00x  -0.9%
+history of 100 similar guesses        75%      89%           6.3x        2.3x  1.02x  +8.2%
+
+Tasks over 60 s (the ones greg-eta shows an ETA for; up front nobody knows that yet):
+                                 held 75% held 90% 90% x too wide median miss   bias  skill
+history (all other tasks)             14%      66%           1.4x        5.4x  0.18x  +0.0%
+agent (haiku asked)                   46%      58%           1.3x        3.1x  0.51x  -7.1%
+hybrid (agent median x history)       45%      68%           2.5x        3.7x  0.31x  -6.8%
+history of 100 similar guesses        20%      62%           1.4x        4.7x  0.21x  +6.5%
+
+Rank correlation of the agent's median with the real time: 0.40 all tasks, 0.07 over 60 s.
+
+In flight, tasks over 60 s, every 10 s from 60 s (greg-eta's display). held = the high end covered the real end,
+over ticks with a number. false <1 min = tasks that showed 'ETA <1 min' with 2+ min left. skill = pinball on
+log(time left) against the band, on ticks where both show a number.
+
+band (greg-eta as shipped)       held  76% | no number  23% |  3.5 min wide | false <1 min   0% | skill vs band: low  +0.0%, high  +0.0%
+agent (its own range)            held  67% | no number  59% |  3.0 min wide | false <1 min  13% | skill vs band: low -106.6%, high -30.6%
+hybrid (band x agent median)     held  91% | no number  17% |  9.5 min wide | false <1 min   0% | skill vs band: low -14.2%, high -20.6%
+band of 100 similar guesses      held  74% | no number  23% |  3.4 min wide | false <1 min   0% | skill vs band: low  -0.9%, high  -0.7%
+
+Part 3: trivial or not in the first minute. 175 of 602 tasks (29%) run past 60 s; effort is known for 93%.
+AUC = chance a task over 60 s scores above one under it (0.5 = coin). flagged = share of all tasks with
+P(past 60 s) >= 50%; precision = of those, share that ran past 60 s; recall = share of tasks over 60 s flagged.
+early held = the early range's high end covered the real end, ticks every 10 s from 10 s to 60 s on flagged tasks.
+
+signals                      AUC  flagged  precision  recall  early held  min wide   at 10 s
+effort                      0.71      29%        56%     55%         75%       2.9   ETA 1-4 min
+length                      0.51       0%         0%      0%          0%       0.0   nothing
+previous                    0.62       4%        33%      5%         77%       2.5   ETA <3 min
+effort + previous           0.71      27%        54%     50%         75%       3.0   ETA 1-4 min
+effort + length + previous  0.76      20%        59%     42%         76%       3.0   ETA 2-5 min
+haiku                       0.67       8%        74%     21%         76%       3.2   ETA 2-5 min
+effort + previous + haiku   0.79      18%        65%     40%         75%       3.0   ETA 2-5 min
+
+Within one effort level (a user who never changes it gets no signal from effort). AUC of each score alone:
+    low/medium 106 tasks, 2 past 60 s: too few to score
+    high       279 tasks, 24% past 60 s | previous task over 60 s 0.53, prompt length 0.62, haiku guess 0.68
+    xhigh/max  174 tasks, 56% past 60 s | previous task over 60 s 0.52, prompt length 0.60, haiku guess 0.64

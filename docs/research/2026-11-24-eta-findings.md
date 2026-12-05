@@ -325,6 +325,41 @@ Same scripts on the author's machine:
   in tokens to whoever turned it on. Task lists still log steps, but the third of tasks with a list was
   measured with the nudge on; without it (and without `CLAUDE_CODE_ENABLE_TODO_TOOLS=1`) expect few or none.
 
+## Ask the agent instead of history? (2026-12-05)
+
+User question: why not ask the agent "what is the ETA for this"? Simpler than history, maybe more accurate.
+`experiments/agent_eta.py` (frozen output `experiments/results/agent_eta.txt`, Haiku in `agent_eta_haiku.txt`)
+sent each of the 602 tasks the mod loads to Opus 5.5 (`claude -p`, effort medium, no tools; prompt, previous
+prompt, project, model, effort) for the median and the 75% / 90% times. $7.78 at list price, about 3 s a call;
+Haiku 5.5 $0.32.
+- **Up front it has signal:** rank correlation 0.68 with the real time, but it guesses 2.4x too long (the
+  overshoot in arXiv 2604.00010). Raw, it holds 85% / 91% at 6.2x too wide, pinball +3% over history alone.
+  As a filter on history (the band over the 100 tasks with the closest guess) it holds 75% / 90%, 5.1x too wide
+  vs 7.8x, pinball +26%. The signal is mostly "trivial or not": over 60 s the correlation drops to 0.36.
+- **In flight it adds nothing:** greg-eta shows nothing before 60 s, and by then the task is known not to be
+  trivial. On tasks over 60 s, the agent's own range held 70% vs the band's 76%, pinball -82% low / -23% high,
+  `ETA <1 min` with 2+ min left on 13% of tasks (band: 0). The band of 100 similar guesses: -0.7% / -0.7%, the
+  band again. Rescaling history by the guess: held 93% but 11.1 min wide.
+- **Verdict:** keep the band. Asking pays only for an ETA before the first minute, which greg-eta doesn't show,
+  and even there it needs history to fix its bias. Limits: one machine; a replay has no repo or earlier
+  conversation (the live agent might do somewhat better); one answer per task; higher effort untested.
+
+**First minute, trivial or not (Part 3, user's idea: a cheap model flags the long ones early).** 29% of tasks run
+past 60 s. Logistic regressions, 10-fold cross-validated; a flagged task (P >= 50%) shows the band over the other
+flagged tasks from 10 s. AUC (0.5 = coin) for "runs past 60 s":
+- Free signals: effort 0.71 (low/medium tasks pass 60 s 2 of 106 times), previous task 0.62, prompt length 0.51;
+  all three 0.76 (flags 20% of tasks, 59% of them run long, catches 42% of long tasks).
+- Opus guess 0.79; with effort and previous task 0.82 (flags 22%, 69% run long, catches 51%). Haiku 0.67; with
+  effort and previous task 0.79.
+- The early range holds 75-77% whichever signal flags, about 3 min wide (`ETA 2-5 min` at 10 s): the band over
+  flagged tasks keeps it honest. The signal decides only how many long tasks get it early.
+- Effort works here because the author switches levels. Within one level, free signals score 0.52-0.62, the Opus
+  guess 0.74-0.79, Haiku 0.64-0.68. For a user who never changes effort, only Opus adds much, at a model call
+  per prompt.
+- **Verdict:** Haiku isn't worth a call (close to prompt length within an effort level). If anything ships, it's
+  the free signals in the shared `status()` after Wave 4; Opus only if a ~$0.01, ~3 s call per prompt is
+  acceptable. Sonnet untested. Gain at best: the ETA ~50 s earlier on about half the long tasks.
+
 ## Sources (papers and claude-eta opened and checked 2026-11-24)
 
 - [arXiv 2604.22750](https://arxiv.org/abs/2604.22750): re-runs of one SWE-bench task, priciest ~2x the cheapest
