@@ -18,7 +18,10 @@ export default {
   tui: async (api: any) => {
     const home = api.state.path.home
     let history = readHistory(home)
-    api.event.on('session.idle', () => { history = readHistory(home) })  // a task just ended: count it
+    api.event.on('session.idle', () => {  // a task just ended: count it
+      const h = readHistory(home)
+      if (h.length) history = h  // [] means the db was busy or unreadable just now: keep what we had
+    })
     api.slots.register({
       slots: {
         session_prompt_right: (ctx: any, props: { session_id: string }) => {

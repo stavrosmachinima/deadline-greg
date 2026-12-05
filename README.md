@@ -77,7 +77,8 @@ Past the first minute, greg-eta shows how long the running task still needs: in 
 prompt, in opencode right of the prompt, in Codex in the status line. Before that, a bare `⏳` says it is timing. It
 reads your own past tasks from the agent's own logs, on your machine. When a task runs long, the range goes up, not
 down: with long-tailed task lengths that is the honest answer. The `optimism` setting picks how often the high end should
-hold: cautious 80%, balanced 75% (default), bold 70%. `/eta` shows how often it held for you.
+hold: cautious 80%, balanced 75% (default), bold 70%. `/eta` shows how often it held for you. The setting and
+`/eta` are Claude Code only for now; opencode and Codex use balanced.
 
 ## /greg: the deadline
 
@@ -127,7 +128,7 @@ shared cards I'll publish the combined numbers. Needs [uv](https://docs.astral.s
 
 Install one or both. Restart Claude Code after. `/greg` needs `python3` (3.9 or later).
 
-**opencode** (1.x). Clone the repo:
+**opencode** (tested on 1.14). Clone the repo:
 
 ```bash
 git clone https://github.com/stavrosmachinima/deadline-greg ~/deadline-greg
@@ -145,10 +146,11 @@ For `/greg`, add the adapter's full path to the `plugin` list in `~/.config/open
 { "plugin": ["/home/you/deadline-greg/plugin/opencode/greg.js"] }
 ```
 
-Restart opencode. `/greg` works as in Claude Code; Greg's own answers (stats, the stop line) show as a toast. Needs
-`python3`.
+Restart opencode. greg-eta needs nothing else: opencode runs it. `/greg` works as in Claude Code, and needs
+`python3`; Greg's own answers (stats, the stop line) show as a toast.
 
-**Codex** (greg-eta only; experimental, as Codex's custom status line is). Needs Node 22.18 or later.
+**Codex** (tested on 0.174; greg-eta only; experimental, as Codex's custom status line is). Needs Node 22.18 or
+later.
 
 ```bash
 codex plugin marketplace add stavrosmachinima/deadline-greg
@@ -160,7 +162,8 @@ Choose a status line provider.
 
 Both plugins are a beta, calibrated on one person. If you try them, `/eta feedback --history <text>` and
 `/greg feedback <text>` send me your numbers, never your prompts. That is the only way to learn whether it holds for
-anyone else.
+anyone else. opencode and Codex have no `/eta` yet: tell me how the ETA did for you in
+[Discussions](https://github.com/stavrosmachinima/deadline-greg/discussions).
 
 ## Commands
 

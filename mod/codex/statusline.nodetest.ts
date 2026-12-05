@@ -1,7 +1,7 @@
 import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
@@ -60,10 +60,12 @@ function server(home: string) {
   return { p, call, read, extra }
 }
 
-const main = server(fixture())
-const empty = server(mkdtempSync(join(tmpdir(), 'codex-empty-')))
-const big = server(bigFixture())
-after(() => { main.p.kill(); empty.p.kill(); big.p.kill() })
+const homes = [fixture(), mkdtempSync(join(tmpdir(), 'codex-empty-')), bigFixture(), fixture()]
+const [main, empty, big, gone] = homes.map(server)
+after(() => {  // /tmp is often RAM: the big fixture alone is ~35 MB
+  for (const s of [main, empty, big, gone]) s.p.kill()
+  for (const h of homes) rmSync(h, { recursive: true, force: true })
+})
 
 test('a big history never delays a reply (Codex drops a slow status line for good)', async () => {
   await big.call('initialize', { protocolVersion: '2025-06-18' })
@@ -107,6 +109,16 @@ test('nothing when the thread is not running or not found', async () => {
 test('empty CODEX_HOME while working: no tree, never NaN', async () => {
   const t = await empty.read('open-1', 'working')
   assert.ok(t === null || /^⏳ running · \d+m$/.test(t.children[0]))
+})
+
+test('a reload that finds no history keeps the old one', async () => {
+  const pause = (ms: number) => new Promise(ok => setTimeout(ok, ms))
+  await pause(200)  // the first load
+  assert.equal((await gone.read('open-1', 'working')).children[0], want(100))
+  rmSync(join(homes[3], 'sessions/2026/11/01'), { recursive: true })  // e.g. archived, or briefly unreadable
+  assert.equal(await gone.read('open-1', 'ready'), null)  // a task ended: reload
+  await pause(200)
+  assert.equal((await gone.read('open-1', 'working')).children[0], want(100))
 })
 
 test('a notification gets no reply', async () => {

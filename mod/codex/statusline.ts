@@ -18,7 +18,8 @@ function reload() {
   if (loading) { again = true; return }
   loading = true
   // shortcut: full rescan (~1 s on 258 MB, off the read path); cache per file by mtime if that grows
-  loadCodexHistory(HOME).then(h => { history = h }).finally(() => {
+  // an empty result is a scan gone wrong (files archived or unreadable for now), never a history that shrank to 0
+  loadCodexHistory(HOME).then(h => { if (h.length) history = h }).finally(() => {
     loading = false
     if (again) { again = false; reload() }
   })

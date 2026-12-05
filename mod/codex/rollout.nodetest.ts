@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { appendFileSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { appendFileSync, chmodSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { codexDurations, follow, loadCodexHistory, rolloutFor, runningSince } from './rollout.ts'
@@ -75,4 +75,20 @@ test('loadCodexHistory: newest tasks across files; empty home gives []', async (
   writeFileSync(join(home, 'sessions/2026/12/01/rollout-a.jsonl'), [started(100), done(100, 200, 100_000)].join('\n'))
   writeFileSync(join(home, 'sessions/2026/12/01/rollout-b.jsonl'), [started(500), done(500, 530, 30_000)].join('\n'))
   assert.deepEqual(await loadCodexHistory(home), [30, 100])
+})
+
+// A root-owned file or date folder (left by a `sudo codex` run) used to wipe the whole history.
+test('a file or folder it cannot read is skipped; the rest still counts', { skip: process.getuid?.() === 0 && 'root reads everything' }, async () => {
+  const home = mkdtempSync(join(tmpdir(), 'codex-home-'))
+  const day = (d: string) => { const p = join(home, 'sessions', d); mkdirSync(p, { recursive: true }); return p }
+  writeFileSync(join(day('2026/12/01'), 'rollout-a-t1.jsonl'), [started(100), done(100, 200, 100_000)].join('\n'))
+  writeFileSync(join(day('2026/12/01'), 'rollout-b-t2.jsonl'), [started(500), done(500, 530, 30_000)].join('\n'))
+  const file = join(day('2026/12/01'), 'rollout-c-t3.jsonl'), dir = day('2026/12/02')
+  writeFileSync(file, [started(900), done(900, 990, 90_000)].join('\n'))
+  writeFileSync(join(dir, 'rollout-d-t4.jsonl'), [started(1900), done(1900, 1990, 90_000)].join('\n'))
+  chmodSync(file, 0o000); chmodSync(dir, 0o000)
+  try {
+    assert.deepEqual(await loadCodexHistory(home), [30, 100])
+    assert.equal(rolloutFor(home, 't1'), join(home, 'sessions/2026/12/01/rollout-a-t1.jsonl'))
+  } finally { chmodSync(file, 0o644); chmodSync(dir, 0o755) }
 })

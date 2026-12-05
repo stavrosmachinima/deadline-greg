@@ -2,7 +2,7 @@
 // Reads only task start/end events; prompt text and paths in the files are never kept.
 import { closeSync, openSync, readdirSync, readSync, statSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
-import { basename, join } from 'node:path'
+import { join } from 'node:path'
 
 const KEEP = 600  // same window as the Claude Code mod
 
@@ -55,24 +55,29 @@ export function follow(t: Tail): Tail {
   return { path: t.path, offset: t.offset + n, rest: all.subarray(cut), since }
 }
 
-function rollouts(home: string): string[] {
-  const dir = join(home, 'sessions')
-  return (readdirSync(dir, { recursive: true }) as string[])
-    .filter(f => basename(f).startsWith('rollout-') && f.endsWith('.jsonl')).map(f => join(dir, f))
+// A folder it cannot read (say, left root-owned by `sudo codex`) is skipped, not the whole history.
+function rollouts(dir: string, out: string[] = []): string[] {
+  let entries
+  try { entries = readdirSync(dir, { withFileTypes: true }) } catch { return out }
+  for (const e of entries) {
+    const p = join(dir, e.name)
+    if (e.isDirectory()) rollouts(p, out)
+    else if (e.name.startsWith('rollout-') && e.name.endsWith('.jsonl')) out.push(p)
+  }
+  return out
 }
 
 // Async, one file at a time: the status line keeps answering between files (a full load is ~1 s on 258 MB).
 export async function loadCodexHistory(home: string): Promise<number[]> {
-  try {
-    const tasks: { start: number; d: number }[] = []
-    for (const f of rollouts(home)) tasks.push(...codexDurations((await readFile(f, 'utf8')).split('\n')))
-    return tasks.sort((a, b) => b.start - a.start).slice(0, KEEP).map(t => t.d)
-  } catch { return [] }
+  const tasks: { start: number; d: number }[] = []
+  for (const f of rollouts(join(home, 'sessions'))) {
+    try { tasks.push(...codexDurations((await readFile(f, 'utf8')).split('\n'))) }
+    catch { /* unreadable, over 512 MB, or archived mid-scan: skip that file only */ }
+  }
+  return tasks.sort((a, b) => b.start - a.start).slice(0, KEEP).map(t => t.d)
 }
 
 export function rolloutFor(home: string, threadId: string): string | null {
-  try {
-    // date folders and the ISO time in the name sort lexically, so the last match is the newest
-    return rollouts(home).filter(f => f.endsWith(`-${threadId}.jsonl`)).sort().pop() ?? null
-  } catch { return null }
+  // date folders and the ISO time in the name sort lexically, so the last match is the newest
+  return rollouts(join(home, 'sessions')).filter(f => f.endsWith(`-${threadId}.jsonl`)).sort().pop() ?? null
 }
