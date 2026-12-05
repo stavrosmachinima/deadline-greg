@@ -1,0 +1,44 @@
+/** @jsxImportSource @opentui/solid */
+// greg-eta for opencode: the Claude Code band, beside the session prompt, from opencode's own task history.
+import { Database } from 'bun:sqlite'
+import { createSignal, onCleanup } from 'solid-js'
+import { status } from '../hooks/eta.ts'
+import { loadOpencodeHistory } from './history.ts'
+
+function readHistory(home: string): number[] {
+  let db: Database | undefined
+  try {
+    db = new Database(`${process.env.XDG_DATA_HOME || home + '/.local/share'}/opencode/opencode.db`, { readonly: true })
+    return loadOpencodeHistory(db)
+  } catch { return [] } finally { db?.close() }
+}
+
+export default {
+  id: 'greg-eta',
+  tui: async (api: any) => {
+    const home = api.state.path.home
+    let history = readHistory(home)
+    api.event.on('session.idle', () => { history = readHistory(home) })  // a task just ended: count it
+    api.slots.register({
+      slots: {
+        session_prompt_right: (ctx: any, props: { session_id: string }) => {
+          const [now, setNow] = createSignal(Date.now())
+          const tick = setInterval(() => setNow(Date.now()), 10_000)
+          onCleanup(() => clearInterval(tick))
+          // the slot remounts, so elapsed comes from the prompt's timestamp, never from a counter
+          const text = () => {
+            try {
+              const sid = props.session_id
+              if (!['busy', 'retry'].includes(api.state.session.status(sid)?.type)) return ''
+              const last = [...api.state.session.messages(sid)].reverse().find((m: any) => m.role === 'user')
+              if (!last?.time?.created) return ''
+              const t = status((now() - last.time.created) / 1000, history, 0.75, now()).text
+              return t ? `⏳ ${t}` : ''
+            } catch { return '' }
+          }
+          return <text fg={ctx.theme.textMuted}>{text()}</text>
+        },
+      },
+    })
+  },
+}
