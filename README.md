@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/works%20with-Claude%20Code%20%7C%20opencode-111111?style=flat-square" alt="Works with Claude Code and opencode">
+  <img src="https://img.shields.io/badge/works%20with-Claude%20Code%20%7C%20opencode%20%7C%20Codex-111111?style=flat-square" alt="Works with Claude Code, opencode and Codex">
   <img src="https://img.shields.io/badge/your%20logs-stay%20on%20your%20machine-111111?style=flat-square" alt="Your logs stay on your machine">
   <img src="https://img.shields.io/badge/license-MIT-111111?style=flat-square" alt="MIT license">
 </p>
@@ -33,9 +33,9 @@ Your agent can't answer him. Ask it up front and it says "a few minutes". I time
 keyword, no project, no similar past prompt, no local model got an honest ETA below 12x the real time. Once the task
 is running, it gets answerable.
 
-Deadline Greg is two plugins. **greg-eta** shows the time left above your Claude Code prompt, from your own
-history. **`/greg`** goes the other way: Greg sets the time, and the agent fits the work to it. `/greg` also runs in
-opencode.
+Deadline Greg is two plugins. **greg-eta** shows the time left beside your prompt in Claude Code, opencode or
+Codex, from your own history. **`/greg`** goes the other way: Greg sets the time, and the agent fits the work to it.
+`/greg` runs in Claude Code and opencode.
 
 ## Numbers
 
@@ -59,9 +59,11 @@ Every method stayed honest. None got close to a number you could plan with. A ta
 steps (8x spread), not slow ones (2x), and nothing in the prompt says how many.
 
 **While it runs.** greg-eta's range, replayed on each machine's own history: it held 76% on my work PC and 89% on
-my own machine, against a 75% aim. 89% means too wide there, the safe way to miss. Most tasks end inside the first
-minute, so it shows nothing before then. Method, tables and limits: [the writeup](docs/post/i-timed-1000-agent-tasks.md)
-and [the ETA findings](docs/research/2026-11-24-eta-findings.md).
+my own machine, against a 75% aim. 89% means too wide there, the safe way to miss. Replayed the same way on my
+opencode history (191 tasks, 74 past the first minute) and my Codex history (555 tasks, 209 past it), it held 76% on
+both. Small samples, one person. Most tasks end inside the first minute, so before then it shows only `⏳`, no
+number. Method, tables and limits: [the writeup](docs/post/i-timed-1000-agent-tasks.md) and
+[the ETA findings](docs/research/2026-11-24-eta-findings.md).
 
 ## greg-eta: the time left
 
@@ -71,9 +73,10 @@ and [the ETA findings](docs/research/2026-11-24-eta-findings.md).
                                                         ⏳ ETA 3-4 min
 ```
 
-Past the first minute, the band above the prompt shows how long the running task still needs. It reads your own
-past tasks from Claude Code's logs, on your machine. When a task runs long, the range goes up, not down: with
-long-tailed task lengths that is the honest answer. The `optimism` setting picks how often the high end should
+Past the first minute, greg-eta shows how long the running task still needs: in Claude Code in the band above the
+prompt, in opencode right of the prompt, in Codex in the status line. Before that, a bare `⏳` says it is timing. It
+reads your own past tasks from the agent's own logs, on your machine. When a task runs long, the range goes up, not
+down: with long-tailed task lengths that is the honest answer. The `optimism` setting picks how often the high end should
 hold: cautious 80%, balanced 75% (default), bold 70%. `/eta` shows how often it held for you.
 
 ## /greg: the deadline
@@ -124,18 +127,36 @@ shared cards I'll publish the combined numbers. Needs [uv](https://docs.astral.s
 
 Install one or both. Restart Claude Code after. `/greg` needs `python3` (3.9 or later).
 
-**opencode** (1.x; `/greg` only). Clone the repo, then add the adapter's full path to the `plugin` list in
-`~/.config/opencode/opencode.json`:
+**opencode** (1.x). Clone the repo:
 
 ```bash
 git clone https://github.com/stavrosmachinima/deadline-greg ~/deadline-greg
 ```
+
+For greg-eta, add its full path to the `plugin` list in `~/.config/opencode/tui.json`:
+
+```json
+{ "plugin": ["/home/you/deadline-greg/mod/opencode/eta.tsx"] }
+```
+
+For `/greg`, add the adapter's full path to the `plugin` list in `~/.config/opencode/opencode.json`:
+
 ```json
 { "plugin": ["/home/you/deadline-greg/plugin/opencode/greg.js"] }
 ```
 
 Restart opencode. `/greg` works as in Claude Code; Greg's own answers (stats, the stop line) show as a toast. Needs
-`python3`. greg-eta stays Claude Code only: it needs the band above the prompt.
+`python3`.
+
+**Codex** (greg-eta only; experimental, as Codex's custom status line is). Needs Node 22.18 or later.
+
+```bash
+codex plugin marketplace add stavrosmachinima/deadline-greg
+codex plugin add greg-eta@greg
+```
+
+In Codex, turn on "Custom status line" in `/experimental`, restart Codex, then pick greg-eta in `/statusline` >
+Choose a status line provider.
 
 Both plugins are a beta, calibrated on one person. If you try them, `/eta feedback --history <text>` and
 `/greg feedback <text>` send me your numbers, never your prompts. That is the only way to learn whether it holds for
@@ -168,8 +189,8 @@ names. The `/greg` log names projects by a keyed hash. `greg audit` is under 300
 [greg/](greg/). Read them before 3pm.
 
 **Only Claude Code?**
-greg-eta, yes: it lives in Claude Code's band above the prompt. `/greg` also runs in opencode. See
-[Install](#install).
+No. greg-eta runs in Claude Code, opencode and Codex, each from its own history. `/greg` runs in Claude Code and
+opencode. See [Install](#install).
 
 **Why "Greg"?**
 Every company has one.
@@ -180,6 +201,7 @@ Every company has one.
 uv run --no-project --with pytest pytest plugin/tests -q   # /greg
 cd greg && uv run --with pytest pytest -q                  # greg audit
 cd mod && claude plugin test .                             # greg-eta
+node --test mod/opencode/*.nodetest.ts mod/codex/*.nodetest.ts  # greg-eta in opencode and Codex
 node --test plugin/opencode/greg.test.js                   # /greg in opencode
 ```
 
@@ -188,7 +210,7 @@ node --test plugin/opencode/greg.test.js                   # /greg in opencode
 
 | Path | What it is |
 |---|---|
-| [mod/](mod/) | greg-eta: a Claude Code mod. The range is in [mod/hooks/eta.ts](mod/hooks/eta.ts), pure functions |
+| [mod/](mod/) | greg-eta: a Claude Code mod. The range is in [mod/hooks/eta.ts](mod/hooks/eta.ts), pure functions. [mod/opencode/](mod/opencode/) (a TUI plugin) and [mod/codex/](mod/codex/) (a status line provider) show the same range |
 | [plugin/](plugin/) | deadline-greg (`/greg`): one stdlib Python hook script and one skill. [plugin/opencode/](plugin/opencode/) maps opencode's hooks onto the same script |
 | [greg/](greg/) | `greg audit`: stdlib only, no network |
 | [experiments/](experiments/) | The timing study and the ETA replays behind the numbers above |
