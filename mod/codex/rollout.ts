@@ -1,43 +1,52 @@
 // Past task durations and the running task from Codex rollout files (~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl).
-// Reads only task start/end events; prompt text and paths in the files are never kept.
+// Reads only task start/end events, effort and the session's source; prompt text and paths in the files are never kept.
 import { closeSync, openSync, readdirSync, readSync, statSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import type { Past } from '../hooks/eta.ts'
 
 const KEEP = 600  // same window as the Claude Code mod
 
 // Only these lines matter; checking the text first skips JSON.parse on the large tool-output lines.
 function* taskEvents(lines: Iterable<string>) {
   for (const l of lines) {
-    if (!l.includes('"task_') && !l.includes('"turn_aborted"')) continue
+    if (!l.includes('"task_') && !l.includes('"turn_aborted"') && !l.includes('"turn_context"') && !l.includes('"session_meta"')) continue
     try {
-      const p = JSON.parse(l)?.payload
-      if (p?.type === 'task_started' || p?.type === 'task_complete' || p?.type === 'turn_aborted') yield p
+      const j = JSON.parse(l), p = j?.payload
+      if (j?.type === 'turn_context') yield { type: 'turn_context', effort: p?.effort ?? null }  // written after task_started
+      else if (j?.type === 'session_meta') yield { type: 'session_meta', subagent: !!p?.source?.subagent }
+      else if (p?.type === 'task_started' || p?.type === 'task_complete' || p?.type === 'turn_aborted') yield p
     } catch { /* a half-written line */ }
   }
 }
 
-export function codexDurations(lines: Iterable<string>): { start: number; d: number }[] {
-  const out: { start: number; d: number }[] = []
-  let open: { start: number; skip: boolean } | null = null
+export function codexDurations(lines: Iterable<string>): (Past & { start: number })[] {
+  const out: (Past & { start: number })[] = []
+  let open: { start: number; skip: boolean; e: string | null } | null = null
   for (const p of taskEvents(lines)) {
-    if (p.type === 'task_started') open = { start: p.started_at, skip: p.turn_attribution?.turn_trigger === 'guardian_review' }
+    if (p.type === 'session_meta') { if (p.subagent) return [] }  // a subagent's thread (guardian checks): not the user's tasks
+    else if (p.type === 'turn_context') { if (open) open.e = p.effort }
+    else if (p.type === 'task_started') open = { start: p.started_at, skip: p.turn_attribution?.turn_trigger === 'guardian_review', e: null }
     else if (p.type === 'task_complete' && open && !open.skip) {
       const d = p.duration_ms != null ? p.duration_ms / 1000 : p.completed_at - p.started_at
-      if (d > 0) out.push({ start: open.start, d })
+      if (d > 0) out.push({ start: open.start, d, e: open.e })
       open = null
     } else open = null
   }
   return out
 }
 
-// since: the state carried over from lines already read
-export function runningSince(lines: Iterable<string>, since: number | null = null): number | null {
-  for (const p of taskEvents(lines)) since = p.type === 'task_started' ? p.started_at ?? null : null
-  return since
+// The open task's start and effort; r: the state carried over from lines already read
+export function running(lines: Iterable<string>, r: { since: number | null; effort?: string | null } = { since: null }) {
+  let { since, effort } = r
+  for (const p of taskEvents(lines)) {
+    if (p.type === 'turn_context') effort = p.effort
+    else if (p.type !== 'session_meta') { since = p.type === 'task_started' ? p.started_at ?? null : null; effort = null }
+  }
+  return { since, effort }
 }
 
-export type Tail = { path: string; offset: number; rest: Buffer; since: number | null }
+export type Tail = { path: string; offset: number; rest: Buffer; since: number | null; effort?: string | null }
 
 // Reads only the bytes appended since the last call. A line without its newline yet waits in rest, as bytes,
 // so a character cut in two by the writer is decoded once whole.
@@ -51,8 +60,7 @@ export function follow(t: Tail): Tail {
   try { n = readSync(fd, buf, 0, buf.length, t.offset) } finally { closeSync(fd) }
   const all = Buffer.concat([t.rest, buf.subarray(0, n)])
   const cut = all.lastIndexOf(0x0a) + 1
-  const since = runningSince(all.subarray(0, cut).toString('utf8').split('\n'), t.since)
-  return { path: t.path, offset: t.offset + n, rest: all.subarray(cut), since }
+  return { path: t.path, offset: t.offset + n, rest: all.subarray(cut), ...running(all.subarray(0, cut).toString('utf8').split('\n'), t) }
 }
 
 // A folder it cannot read (say, left root-owned by `sudo codex`) is skipped, not the whole history.
@@ -68,13 +76,13 @@ function rollouts(dir: string, out: string[] = []): string[] {
 }
 
 // Async, one file at a time: the status line keeps answering between files (a full load is ~1 s on 258 MB).
-export async function loadCodexHistory(home: string): Promise<number[]> {
-  const tasks: { start: number; d: number }[] = []
+export async function loadCodexHistory(home: string): Promise<Past[]> {
+  const tasks: (Past & { start: number })[] = []
   for (const f of rollouts(join(home, 'sessions'))) {
     try { tasks.push(...codexDurations((await readFile(f, 'utf8')).split('\n'))) }
     catch { /* unreadable, over 512 MB, or archived mid-scan: skip that file only */ }
   }
-  return tasks.sort((a, b) => b.start - a.start).slice(0, KEEP).map(t => t.d)
+  return tasks.sort((a, b) => b.start - a.start).slice(0, KEEP)
 }
 
 export function rolloutFor(home: string, threadId: string): string | null {

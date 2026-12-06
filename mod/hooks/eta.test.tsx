@@ -1,13 +1,14 @@
 import { expect, mock, test } from 'claude-code/testing'
-import { hitRate, status, taskDurations } from './eta.js'
+import { hitRate, longEfforts, status, taskDurations } from './eta.js'
 
 // 40 tasks of 90, 100, ..., 480 s, plus one asked and one interrupted task that must be filtered out.
 const T0 = Date.parse('2026-11-01T00:00:00Z')
 const iso = (s: number) => new Date(T0 + s * 1000).toISOString()
 const user = (s: number, content: unknown) => JSON.stringify({ type: 'user', timestamp: iso(s), message: { role: 'user', content } })
 const asst = (s: number, content: unknown[] = [{ type: 'text', text: 'ok' }]) => JSON.stringify({ type: 'assistant', timestamp: iso(s), message: { content } })
-const lines: string[] = []
-for (let i = 0; i < 40; i++) lines.push(user(i * 1000, 'task'), asst(i * 1000 + 90 + 10 * i))
+const req = (s: number, effort?: string) => JSON.stringify({ type: 'api-request', timestamp: iso(s), params: { output_config: effort ? { effort } : {} } })
+const lines: string[] = []  // the 40 ran at xhigh effort
+for (let i = 0; i < 40; i++) lines.push(user(i * 1000, 'task'), req(i * 1000 + 1, 'xhigh'), asst(i * 1000 + 90 + 10 * i))
 lines.push(user(50_000, 'asked'), asst(50_020, [{ type: 'tool_use', name: 'AskUserQuestion', input: {} }]), asst(50_300))
 lines.push(user(60_000, 'cut'), asst(60_300), user(60_301, '[Request interrupted by user]'))
 lines.push(user(70_000, 'last'), asst(70_000 + 90))  // makes 41 kept tasks; 90 s again
@@ -213,10 +214,57 @@ test('history keeps a task Claude Code timed, despite a long gap or a question; 
   const ask = [{ type: 'tool_use', name: 'AskUserQuestion', input: {} }]
   const gap = [user(0, 'push'), asst(10), asst(900), td(905, 80_000)]           // 15 min on a permission prompt
   const asked = [user(1000, 'ask'), asst(1010, ask), asst(1300), td(1305, 120_000)]
-  expect(taskDurations(gap)).toEqual([80])
-  expect(taskDurations(asked)).toEqual([120])
-  expect(taskDurations(gap.slice(0, 3))).toEqual([])    // no turn_duration: the wait would count, drop it
-  expect(taskDurations(asked.slice(0, 3))).toEqual([])
+  const d = (ls: string[]) => taskDurations(ls).map(t => t.d)
+  expect(d(gap)).toEqual([80])
+  expect(d(asked)).toEqual([120])
+  expect(d(gap.slice(0, 3))).toEqual([])    // no turn_duration: the wait would count, drop it
+  expect(d(asked.slice(0, 3))).toEqual([])
+})
+
+test('a past task keeps the effort of its first model request', () => {
+  const t = taskDurations([user(0, 'a'), req(1, 'xhigh'), req(5, 'low'), asst(90), user(100, 'b'), asst(190),
+    user(200, 'c'), req(201), req(202, 'high'), asst(290)])
+  expect(t.map(x => x.d)).toEqual([90, 90, 90])
+  expect(t.map(x => x.e ?? '-')).toEqual(['xhigh', '-', '-'])  // no request; a first request without effort
+})
+
+test('long efforts: a level where half or more of 20+ past tasks ran past 60 s; same groups in all three agents', () => {
+  const past = (n: number, d: number, e?: string) => Array.from({ length: n }, () => ({ d, e }))
+  const long = longEfforts([...past(10, 90, 'xhigh'), ...past(10, 30, 'max'), ...past(19, 300, 'high'),
+    ...past(20, 30, 'medium'), ...past(30, 90), ...past(30, 90, 'turbo'), ...past(30, 90, 'constructor')])
+  expect([...long].sort()).toEqual(['max', 'xhigh'])  // high: 19 only; medium: none past 60 s; unknown names never count
+})
+
+test('first minute: likely 1+ min for a long effort, else a bare mark; from 60 s the range', () => {
+  const now = new Date(2026, 10, 27, 15, 0, 0).getTime()
+  expect(status(10, Array(41).fill(300), 0.75, now, true).text).toBe('likely 1+ min')
+  expect(status(10, Array(41).fill(300), 0.75, now).text).toBe('')
+  expect(status(60, Array(41).fill(300), 0.75, now, true).text).toBe('ETA <4 min')
+})
+
+test('the band says likely 1+ min once the first model request shows a long effort', async ($, on) => {
+  const { clock } = world(on)
+  on('turn.step', async function* (_: any, e: any) {
+    return { turnId: e.turnId, index: e.index, answer: '', toolUses: [], stopReason: 'end_turn', usage: null } as any
+  })
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await clock.settle()
+  const step = async (turnId: string, effort: string) => {
+    for await (const _ of $.turn.step({ turnId, index: 0, messageCount: 1, model: 'claude-opus-5-5', effort } as any)) {}
+  }
+  await $.turn.start({ text: 'go', turnId: 'x1' })
+  await clock.advance(10_000)
+  expect(await band($)).toBe('⏳')                 // no model request yet: effort unknown
+  await step('x1', 'max')                          // past tasks ran at xhigh, all past 60 s: the same group
+  await clock.advance(10_000)
+  expect(await band($)).toBe('⏳ likely 1+ min')
+  await clock.advance(40_000)                      // 60 s: the range takes over
+  expect(await band($)).toBe('⏳ ETA 4-6 min')
+  await $.turn.complete({ answer: 'done', durationMs: 0, isAborted: false, turnId: 'x1', reason: 'answer' })
+  await $.turn.start({ text: 'quick', turnId: 'x2' })
+  await step('x2', 'low')                          // no past tasks at low effort: nothing to claim
+  await clock.advance(10_000)
+  expect(await band($)).toBe('⏳')
 })
 
 test('a background job waking Claude continues the task, idle time paused', async ($, on) => {

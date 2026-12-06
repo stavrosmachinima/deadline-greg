@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { appendFileSync, chmodSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { codexDurations, follow, loadCodexHistory, rolloutFor, runningSince } from './rollout.ts'
+import { codexDurations, follow, loadCodexHistory, rolloutFor, running } from './rollout.ts'
 
 const ev = (payload: object) => JSON.stringify({ timestamp: '2026-12-02T16:41:31.323Z', type: 'event_msg', payload })
 const started = (at: number, trigger?: string) =>
@@ -12,10 +12,12 @@ const done = (started_at: number, completed_at: number, duration_ms?: number) =>
   ev({ type: 'task_complete', started_at, completed_at, duration_ms })
 const aborted = ev({ type: 'turn_aborted', reason: 'interrupted' })
 const busy = [ev({ type: 'token_count' }), ev({ type: 'exec_command_end' }), ev({ type: 'agent_message' })]
+const ctx = (effort: string) => JSON.stringify({ timestamp: '2026-12-02T16:41:31.323Z', type: 'turn_context', payload: { cwd: '/', effort } })
+const meta = (source: unknown) => JSON.stringify({ timestamp: '2026-12-02T16:41:31.323Z', type: 'session_meta', payload: { id: 'x', source } })
 
 test('a task lasts duration_ms, or completed_at minus started_at without it', () => {
-  assert.deepEqual(codexDurations([started(1000), done(1000, 1107, 106621)]), [{ start: 1000, d: 106.621 }])
-  assert.deepEqual(codexDurations([started(1000), done(1000, 1090)]), [{ start: 1000, d: 90 }])
+  assert.deepEqual(codexDurations([started(1000), done(1000, 1107, 106621)]), [{ start: 1000, d: 106.621, e: null }])
+  assert.deepEqual(codexDurations([started(1000), done(1000, 1090)]), [{ start: 1000, d: 90, e: null }])
 })
 
 test('guardian reviews are skipped; user, exec and unattributed turns count', () => {
@@ -29,19 +31,32 @@ test('guardian reviews are skipped; user, exec and unattributed turns count', ()
 })
 
 test('an aborted turn has no duration', () => {
-  assert.deepEqual(codexDurations([started(0), aborted, started(100), done(100, 190, 90_000)]), [{ start: 100, d: 90 }])
+  assert.deepEqual(codexDurations([started(0), aborted, started(100), done(100, 190, 90_000)]), [{ start: 100, d: 90, e: null }])
 })
 
 test('a truncated last line is skipped, earlier tasks still count', () => {
   const lines = [started(0), done(0, 90, 90_000), started(100), done(100, 150, 50_000).slice(0, 40)]
-  assert.deepEqual(codexDurations(lines), [{ start: 0, d: 90 }])
+  assert.deepEqual(codexDurations(lines), [{ start: 0, d: 90, e: null }])
 })
 
-test('runningSince: the open task_started, closed by task_complete or turn_aborted', () => {
-  assert.equal(runningSince([started(1000), ...busy]), 1000)
-  assert.equal(runningSince([started(1000), ...busy, done(1000, 1090)]), null)
-  assert.equal(runningSince([started(1000), done(1000, 1090), started(2000), ...busy]), 2000)
-  assert.equal(runningSince([started(1000), ...busy, aborted]), null)
+test('a task keeps the effort of its turn_context', () => {
+  const lines = [meta('cli'), started(0), ctx('xhigh'), done(0, 90, 90_000), started(100), done(100, 130, 30_000)]
+  assert.deepEqual(codexDurations(lines).map(t => t.e ?? '-'), ['xhigh', '-'])
+})
+
+test('a subagent rollout is not the user\'s tasks: skipped', () => {
+  const lines = [meta({ subagent: { other: 'guardian' } }), started(0), ctx('high'), done(0, 5, 5_000)]
+  assert.deepEqual(codexDurations(lines), [])
+})
+
+test('running: the open task_started, closed by task_complete or turn_aborted, with its effort', () => {
+  const since = (lines: string[]) => running(lines).since
+  assert.equal(since([started(1000), ...busy]), 1000)
+  assert.equal(since([started(1000), ...busy, done(1000, 1090)]), null)
+  assert.equal(since([started(1000), done(1000, 1090), started(2000), ...busy]), 2000)
+  assert.equal(since([started(1000), ...busy, aborted]), null)
+  assert.deepEqual(running([started(1000), ctx('xhigh'), ...busy]), { since: 1000, effort: 'xhigh' })
+  assert.deepEqual(running([started(1000), ctx('xhigh'), done(1000, 1090), started(2000)]), { since: 2000, effort: null })
 })
 
 test('rolloutFor finds the thread in an older date folder', () => {
@@ -65,7 +80,10 @@ test('follow reads only what was appended, across a line cut mid-character', () 
   t = follow(t)
   assert.equal(t.since, null)
   appendFileSync(f, started(2000) + '\n' + ev({ type: 'token_count' }) + '\n')
-  assert.equal(follow(t).since, 2000)
+  t = follow(t)
+  assert.equal(t.since, 2000)
+  appendFileSync(f, ctx('max') + '\n')
+  assert.deepEqual([follow(t).since, follow(t).effort], [2000, 'max'])  // effort arrives after the start
 })
 
 test('loadCodexHistory: newest tasks across files; empty home gives []', async () => {
@@ -74,7 +92,7 @@ test('loadCodexHistory: newest tasks across files; empty home gives []', async (
   mkdirSync(join(home, 'sessions/2026/12/01'), { recursive: true })
   writeFileSync(join(home, 'sessions/2026/12/01/rollout-a.jsonl'), [started(100), done(100, 200, 100_000)].join('\n'))
   writeFileSync(join(home, 'sessions/2026/12/01/rollout-b.jsonl'), [started(500), done(500, 530, 30_000)].join('\n'))
-  assert.deepEqual(await loadCodexHistory(home), [30, 100])
+  assert.deepEqual((await loadCodexHistory(home)).map(t => t.d), [30, 100])
 })
 
 // A root-owned file or date folder (left by a `sudo codex` run) used to wipe the whole history.
@@ -88,7 +106,7 @@ test('a file or folder it cannot read is skipped; the rest still counts', { skip
   writeFileSync(join(dir, 'rollout-d-t4.jsonl'), [started(1900), done(1900, 1990, 90_000)].join('\n'))
   chmodSync(file, 0o000); chmodSync(dir, 0o000)
   try {
-    assert.deepEqual(await loadCodexHistory(home), [30, 100])
+    assert.deepEqual((await loadCodexHistory(home)).map(t => t.d), [30, 100])
     assert.equal(rolloutFor(home, 't1'), join(home, 'sessions/2026/12/01/rollout-a-t1.jsonl'))
   } finally { chmodSync(file, 0o644); chmodSync(dir, 0o755) }
 })

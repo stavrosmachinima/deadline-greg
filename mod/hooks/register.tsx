@@ -1,6 +1,6 @@
 import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
-import { HIGH_P, hitRate, status, taskDurations } from './eta'
+import { HIGH_P, hitRate, longEfforts, status, taskDurations, type Past } from './eta'
 
 const CHUNK = 4 * 1024 * 1024  // $.fs.read's per-call ceiling
 const HISTORY_TARGET = 600     // newest tasks to keep; ponytail: newest-first cap, add per-project history if the mix matters
@@ -39,6 +39,7 @@ async function show($: any, text: string | undefined) {
 
 let hiP = 0.75
 let history: number[] = []
+let long = new Set<string>()  // efforts where most past tasks ran past the first minute
 let sid = ''
 // The Task list belongs to the session, not to one prompt: a plan made in one task is finished in the next.
 let created = 0                      // TaskCreate calls this session, less deletes
@@ -53,7 +54,7 @@ function activeS(now: number): number {
 async function refresh($: any) {
   if (!task || task.waiting) return  // a paused clock keeps what it showed
   const t = activeS(await $.clock.now())
-  const r = status(t, history, hiP, Date.now())
+  const r = status(t, history, hiP, Date.now(), long.has(String(task.effort)))
   task.first ??= r.bounds
   if (r.text !== task.text) {
     task.text = r.text
@@ -88,23 +89,25 @@ async function loadHistory($: any) {
         files.push({ path: `${root}/${dir.name}/${f.name}`, m: f.mtimeMs, s: f.size })
   }
   files.sort((a, b) => b.m - a.m)
-  const old = ((await $.store.get('hist')) ?? {}) as Record<string, { m: number; s: number; d: number[] }>
+  // t: the file's past tasks. Entries from before 0.4.0 hold durations only (d): those files are parsed once more.
+  const old = ((await $.store.get('hist')) ?? {}) as Record<string, { m: number; s: number; t?: Past[] }>
   const cache: typeof old = {}
-  const durs: number[] = []
+  const past: Past[] = []
   let parsed = 0, bytes = 0
   for (const f of files) {
-    if (durs.length >= HISTORY_TARGET) break
+    if (past.length >= HISTORY_TARGET) break
     let hit = old[f.path]
-    if (!hit || hit.m !== f.m || hit.s !== f.s) {
-      hit = { m: f.m, s: f.s, d: taskDurations(await readLines($, f.path, f.s)) }
+    if (!hit?.t || hit.m !== f.m || hit.s !== f.s) {
+      hit = { m: f.m, s: f.s, t: taskDurations(await readLines($, f.path, f.s)) }
       parsed++; bytes += f.s
     }
     cache[f.path] = hit
-    durs.push(...hit.d)
+    past.push(...hit.t!)
   }
-  history = durs
+  history = past.map(p => p.d)
+  long = longEfforts(past)
   await $.store.set('hist', cache)
-  await $.store.set('load', { ms: (await $.clock.now()) - t0, files: Object.keys(cache).length, parsed, mb: Math.round(bytes / 1e6), tasks: durs.length })
+  await $.store.set('load', { ms: (await $.clock.now()) - t0, files: Object.keys(cache).length, parsed, mb: Math.round(bytes / 1e6), tasks: past.length })
 }
 
 async function startHistory($: any) {

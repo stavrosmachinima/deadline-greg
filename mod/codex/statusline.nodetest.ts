@@ -10,19 +10,21 @@ import { status } from '../hooks/eta.ts'
 const URI = 'ui://greg-eta/footer'
 const NOW = Math.floor(Date.now() / 1000)
 const ev = (payload: object) => JSON.stringify({ timestamp: '2026-12-02T00:00:00Z', type: 'event_msg', payload })
+const ctx = (effort: string) => JSON.stringify({ timestamp: '2026-12-02T00:00:00Z', type: 'turn_context', payload: { effort } })
 
 function fixture(): string {
   const home = mkdtempSync(join(tmpdir(), 'codex-home-'))
   const day = (d: string) => { const p = join(home, 'sessions', d); mkdirSync(p, { recursive: true }); return p }
   const hist: string[] = []
-  for (let i = 0; i < 40; i++) {  // 40 finished tasks of 90, 100, ..., 480 s
+  for (let i = 0; i < 40; i++) {  // 40 finished tasks of 90, 100, ..., 480 s, at xhigh effort
     const s = 1_700_000_000 + i * 1000
-    hist.push(ev({ type: 'task_started', started_at: s }), ev({ type: 'task_complete', started_at: s, completed_at: s + 90 + 10 * i, duration_ms: (90 + 10 * i) * 1000 }))
+    hist.push(ev({ type: 'task_started', started_at: s }), ctx('xhigh'), ev({ type: 'task_complete', started_at: s, completed_at: s + 90 + 10 * i, duration_ms: (90 + 10 * i) * 1000 }))
   }
   writeFileSync(join(day('2026/11/01'), 'rollout-2026-11-01T00-00-00-hist-0.jsonl'), hist.join('\n') + '\n')
   writeFileSync(join(day('2026/12/02'), 'rollout-2026-12-02T00-00-00-open-1.jsonl'), ev({ type: 'task_started', started_at: NOW - 100 }) + '\n')
   writeFileSync(join(day('2026/12/02'), 'rollout-2026-12-02T00-01-00-open-2.jsonl'), ev({ type: 'task_started', started_at: NOW - 165 }) + '\n')
   writeFileSync(join(day('2026/12/02'), 'rollout-2026-12-02T00-02-00-open-3.jsonl'), ev({ type: 'task_started', started_at: NOW - 20 }) + '\n')
+  writeFileSync(join(day('2026/12/02'), 'rollout-2026-12-02T00-03-00-open-4.jsonl'), [ev({ type: 'task_started', started_at: NOW - 20 }), ctx('xhigh')].join('\n') + '\n')
   return home
 }
 
@@ -99,6 +101,10 @@ test('a working thread shows its ETA; each thread has its own elapsed', async ()
 
 test('first minute: a bare hourglass, so the provider is seen working before any range', async () => {
   assert.equal((await main.read('open-3', 'working')).children[0], '⏳')
+})
+
+test('first minute at an effort where most past tasks ran long: likely 1+ min', async () => {
+  assert.equal((await main.read('open-4', 'working')).children[0], '⏳ likely 1+ min')
 })
 
 test('nothing when the thread is not running or not found', async () => {

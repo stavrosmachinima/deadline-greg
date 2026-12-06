@@ -1,14 +1,21 @@
-// Pure parts: transcript lines -> task durations, and (elapsed, history) -> status text.
+// Pure parts: transcript lines -> past tasks (duration, effort), and (elapsed, history) -> status text.
 // Port of greg/src/greg/transcripts.py `_file_turns` plus the filters of experiments/first_minute.py.
 
-export const MIN_SHOW_S = 60   // 73% of tasks end inside the first minute: no claim before it, only a bare mark
+export const MIN_SHOW_S = 60   // 73% of tasks end inside the first minute: no range before it
 export const MIN_HISTORY = 20  // fewer tasks still running at this elapsed time -> no range, just elapsed
 export const LOW_P = 0.5       // low end: the typical case
 export const HIGH_P: Record<string, number> = { cautious: 0.8, balanced: 0.75, bold: 0.7 }  // high end, by the optimism setting
+export const MIN_LEVEL = 20    // past tasks at an effort level before it can be called long
 
-type Cur = { start: number; events: number[]; ms: number; interrupted: boolean; asked: boolean }
+// Effort as Claude Code, opencode (variant) and Codex name it, in the groups of experiments/first_minute_level.py
+const LEVEL = new Map([['minimal', 0], ['low', 0], ['medium', 0], ['high', 1], ['xhigh', 2], ['max', 2]])
+
+export type Past = { d: number; e?: string | null }  // seconds; effort, null or absent when unknown
+
+type Cur = { start: number; events: number[]; ms: number; interrupted: boolean; asked: boolean; e?: string | null }
 
 const SKIP_PREFIX = ['<local-command', '<system-reminder', '<task-notification']
+const EFFORT = /"output_config":\{[^{}]*?"effort":"(\w+)"/
 
 function promptText(d: any, content: unknown): string | null {
   if (d.type !== 'user' || d.isMeta || d.isSidechain || d.isCompactSummary) return null
@@ -25,12 +32,16 @@ function promptText(d: any, content: unknown): string | null {
 /**
  * Durations (s) of the finished, uninterrupted tasks in one transcript. Claude Code's turn_duration leaves out
  * waits on the person (permission prompts, questions); a task without one is timed by wall clock and kept only if
- * unasked with gaps under 10 min, as such waits would count.
+ * unasked with gaps under 10 min, as such waits would count. Each keeps the effort of its first model request.
  */
-export function taskDurations(lines: Iterable<string>): number[] {
+export function taskDurations(lines: Iterable<string>): Past[] {
   const tasks: Cur[] = []
   let cur: Cur | null = null
   for (const line of lines) {
+    if (line.slice(0, 120).includes('"type":"api-request"')) {
+      if (cur && cur.e === undefined) cur.e = EFFORT.exec(line)?.[1] ?? null
+      continue
+    }
     let d: any, t: number, content: unknown, p: string | null
     try {
       d = JSON.parse(line)
@@ -54,16 +65,32 @@ export function taskDurations(lines: Iterable<string>): number[] {
     }
   }
   if (cur) tasks.push(cur)
-  const out: number[] = []
+  const out: Past[] = []
   for (const c of tasks) {
     if (!c.events.length || c.interrupted) continue
     const ev = [c.start, ...c.events].sort((a, b) => a - b)
     let gap = 0
     for (let i = 1; i < ev.length; i++) gap = Math.max(gap, ev[i]! - ev[i - 1]!)
     const dur = c.ms ? c.ms / 1000 : ev[ev.length - 1]! - c.start
-    if (dur > 1 && (c.ms || (gap < 600 && !c.asked))) out.push(Math.round(dur * 10) / 10)
+    if (dur > 1 && (c.ms || (gap < 600 && !c.asked))) out.push({ d: Math.round(dur * 10) / 10, e: c.e })
   }
   return out
+}
+
+/**
+ * Effort names where at least half of the user's past tasks at that level (MIN_LEVEL or more) ran past MIN_SHOW_S:
+ * a task at one says 'likely 1+ min' in its first minute. Replayed in experiments/first_minute_level.py: right on 61%
+ * (Claude Code) and 72% (Codex) of the tasks that show it. Within a level nothing free sorts long from short.
+ */
+export function longEfforts(past: Past[]): Set<string> {
+  const n = [0, 0, 0], long = [0, 0, 0]
+  for (const t of past) {
+    const l = LEVEL.get(t.e ?? '')
+    if (l === undefined) continue
+    n[l]!++
+    if (t.d > MIN_SHOW_S) long[l]!++
+  }
+  return new Set([...LEVEL].filter(([, l]) => n[l]! >= MIN_LEVEL && 2 * long[l]! >= n[l]!).map(([e]) => e))
 }
 
 /** Same rank rule as experiments/first_minute.py `q`. */
@@ -95,9 +122,10 @@ const doneBy = (now: number, s: number) => {
  * countdown (0.2.7-0.2.9) held less than this band on both machines and showed 'ETA <1 min' with minutes left, so it
  * was dropped in 0.2.10; the steps are still logged for a refit (experiments/steps_replay.py).
  */
-export function status(elapsed: number, history: number[], hiP = 0.75, now = Date.now()) {
-  // '' = running, nothing to claim yet: renderers draw a bare ⏳, as a blank footer reads as a broken plugin
-  if (elapsed < MIN_SHOW_S) return { text: '', bounds: null }
+export function status(elapsed: number, history: number[], hiP = 0.75, now = Date.now(), likelyLong = false) {
+  // '' = running, nothing to claim yet: renderers draw a bare ⏳, as a blank footer reads as a broken plugin. A long
+  // effort gets words, no number: a first-minute range showed the short tasks 11-27x their time left (2026-12-06).
+  if (elapsed < MIN_SHOW_S) return { text: likelyLong ? 'likely 1+ min' : '', bounds: null }
   const b = bounds(elapsed, history, hiP)
   if (!b) return { text: `running · ${mins(elapsed)}m`, bounds: b }
   const hi = b.hi - elapsed, lo = b.lo - elapsed  // both > 0: every task in the band ran longer than `elapsed`

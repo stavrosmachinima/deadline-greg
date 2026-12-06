@@ -60,9 +60,9 @@ steps (8x spread), not slow ones (2x), and nothing in the prompt says how many.
 
 **While it runs.** greg-eta's range, replayed on each machine's own history: it held 76% on my work PC and 89% on
 my own machine, against a 75% aim. 89% means too wide there, the safe way to miss. Replayed the same way on my
-opencode history (191 tasks, 74 past the first minute) and my Codex history (555 tasks, 209 past it), it held 76% on
-both. Small samples, one person. Most tasks end inside the first minute, so before then it shows only `⏳`, no
-number. Method, tables and limits: [the writeup](docs/post/i-timed-1000-agent-tasks.md) and
+opencode history (191 tasks, 74 past the first minute) and my Codex history (394 tasks, 211 past it), it held 76% on
+both. Small samples, one person. Most tasks end inside the first minute, so before then it shows no number: a bare
+`⏳`, or `⏳ likely 1+ min` at an effort level where most of your past tasks ran longer. Method, tables and limits: [the writeup](docs/post/i-timed-1000-agent-tasks.md) and
 [the ETA findings](docs/research/2026-11-24-eta-findings.md).
 
 ## greg-eta: the time left
@@ -74,7 +74,10 @@ number. Method, tables and limits: [the writeup](docs/post/i-timed-1000-agent-ta
 ```
 
 Past the first minute, greg-eta shows how long the running task still needs: in Claude Code in the band above the
-prompt, in opencode right of the prompt, in Codex in the status line. Before that, a bare `⏳` says it is timing. It
+prompt, in opencode right of the prompt, in Codex in the status line. Before that, a bare `⏳` says it is timing.
+At an effort level where at least half of your past tasks (20 or more) ran past a minute, such as xhigh for me, it
+says `⏳ likely 1+ min` instead: replayed, right on 61% (Claude Code) and 72% (Codex) of the tasks that showed it.
+Words, not a number: a first-minute range told the quick tasks 11-27 times their real time left. It
 reads your own past tasks from the agent's own logs, on your machine. When a task runs long, the range goes up, not
 down: with long-tailed task lengths that is the honest answer. The `optimism` setting picks how often the high end should
 hold: cautious 80%, balanced 75% (default), bold 70%. `/eta` shows how often it held for you. The setting and
