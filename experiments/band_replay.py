@@ -3,7 +3,8 @@ until 600 tasks, parsed like `taskDurations`. Leave-one-out: each task over 60 s
 refresh) against the other tasks. Part 1: display rules (0.2.4 froze the first range and only let it shrink; 0.2.5
 recomputes it each tick). Part 2: does a signal known at runtime (effort, model, ...) improve the 0.2.5 band?
 Reruns drift as transcripts grow; tasks still running count with their time so far, as in the mod.
-Run: python3 experiments/band_replay.py [--durations FILE]  (FILE: a JSON list of seconds from another agent)"""
+Run: python3 experiments/band_replay.py [--durations FILE | --codex]  (FILE: a JSON list of seconds from another
+agent; --codex: Codex rollouts with effort and model, user threads only, so Part 2 runs too)"""
 import bisect, collections, glob, json, math, os, re, statistics as st, sys
 from datetime import datetime
 
@@ -77,10 +78,51 @@ def tasks_of(path):
     return out
 
 
+def codex_tasks(path):
+    """mod/codex/rollout.ts codexDurations, plus effort and model (turn_context) and the previous task. Subagent
+    rollouts are skipped (rollout.ts still counts them; they end in seconds, so the band past 60 s is the same)."""
+    out, cur, prev, cwd = [], None, None, None
+    for line in open(path, errors='ignore'):
+        if not any(k in line[:200] for k in ('"task_', '"turn_aborted"', '"turn_context"', '"session_meta"')):
+            continue
+        try:
+            j = json.loads(line)
+        except Exception:
+            continue
+        p = j.get('payload') or {}
+        if j.get('type') == 'session_meta':
+            if isinstance(p.get('source'), dict) and 'subagent' in p['source']:
+                return []
+            cwd = p.get('cwd')
+        elif p.get('type') == 'task_started':
+            cur = dict(skip=(p.get('turn_attribution') or {}).get('turn_trigger') == 'guardian_review', eff=None, model=None)
+        elif j.get('type') == 'turn_context' and cur:
+            cur.update(eff=p.get('effort'), model=p.get('model'))
+        elif p.get('type') == 'task_complete' and cur:
+            d = p['duration_ms'] / 1000 if p.get('duration_ms') is not None else (p.get('completed_at') or 0) - (p.get('started_at') or 0)
+            if d > 0 and not cur['skip']:
+                out.append(dict(d=round(d, 1), eff=cur['eff'], model=cur['model'], cmd=None, agent_at=None, prev=prev, proj=cwd))
+                prev = d
+            cur = None
+        elif p.get('type') == 'turn_aborted':
+            cur = None
+    return out
+
+
 DUR = sys.argv[sys.argv.index('--durations') + 1] if '--durations' in sys.argv else None
+CODEX = '--codex' in sys.argv
 if DUR:  # another agent's history (opencode, Codex): durations only, so Part 1 only
     T = [{'d': s} for s in json.load(open(DUR))]
     source = f"{len(T)} tasks from {os.path.basename(DUR)}"
+elif CODEX:
+    T, n_files = [], 0
+    for f in sorted(glob.glob(os.path.expanduser('~/.codex/sessions/**/rollout-*.jsonl'), recursive=True),
+                    key=os.path.getmtime, reverse=True):
+        if len(T) >= TARGET:
+            break
+        T += codex_tasks(f)
+        n_files += 1
+    source = f"{len(T)} Codex tasks from the {n_files} newest rollouts (subagent rollouts left out)"
 else:
     files = sorted(glob.glob(os.path.expanduser('~/.claude/projects/*/*.jsonl')), key=os.path.getmtime, reverse=True)
     T, n_files = [], 0
@@ -271,4 +313,5 @@ assert abs(b_held - part1[RULES[1][0]][0]) < 1e-12, 'Part 1 and Part 2 disagree 
 for name, m in (('split by effort', split(EG)), ('scale by effort', scale(EG)), ('split by model', split(lambda x: x['model'])),
                 ('split by previous task', split(PREV)), ('scale by project', scale(lambda x: x['proj'])),
                 ('split by slash command', split(lambda x: x['cmd'])), ('in flight: subagent yet', subagent)):
-    evaluate(name, m)
+    if not (CODEX and name in ('split by slash command', 'in flight: subagent yet')):  # not in Codex rollouts
+        evaluate(name, m)

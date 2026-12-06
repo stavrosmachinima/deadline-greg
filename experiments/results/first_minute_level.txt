@@ -1,0 +1,45 @@
+held, long: early ticks on tasks past 60 s whose high end covered the real end. held, all: every early tick.
+long w/ early: tasks past 60 s that show something from 10 s. short shown: tasks under 60 s that show it.
+short: shown/real left: on those, the first high end shown over the time really left (median).
+climb at 60 s: the minutes-left high end goes up when the normal band takes over.
+
+=== Claude Code: 603 tasks, 31% past 60 s
+  high       269 tasks, 25% past 60 s
+  xhigh/max  188 tasks, 57% past 60 s -> flagged
+  low/medium 102 tasks,  2% past 60 s
+  unknown     44 tasks, 23% past 60 s
+
+  high end held, long held, all long w/ early short shown short: shown/real left climb at 60 s
+       70%        60%       70%           58%         16%                  11.1x            0%
+       75%        66%       75%           58%         16%                  14.5x            0%
+       80%        73%       80%           58%         16%                  16.2x            0%
+       85%        80%       85%           58%         16%                  20.9x            0%
+       90%        87%       90%           58%         16%                  26.8x            0%
+  per 100 prompts: 18 long tasks get an early signal, 11 short ones show it and end inside the minute.
+  a word instead of a number ('long one'): right on 61% of the tasks that show it, 74% of the ticks it is on screen.
+  xhigh/max at 10 / 30 / 50 s, high end 70%: ETA 1-4 min | ETA 2-5 min | ETA 2-5 min   high end only: ETA <4 min | ETA <5 min | ETA <5 min
+  xhigh/max at 10 / 30 / 50 s, high end 75%: ETA 1-5 min | ETA 2-5 min | ETA 2-5 min   high end only: ETA <5 min | ETA <5 min | ETA <5 min
+  xhigh/max at 10 / 30 / 50 s, high end 80%: ETA 1-5 min | ETA 2-5 min | ETA 2-6 min   high end only: ETA <5 min | ETA <5 min | ETA <6 min
+  xhigh/max at 10 / 30 / 50 s, high end 85%: ETA 1-7 min | ETA 2-8 min | ETA 2-8 min   high end only: ETA <7 min | ETA <8 min | ETA <8 min
+  xhigh/max at 10 / 30 / 50 s, high end 90%: ETA 1-9 min | ETA 2-9 min | ETA 2-11 min   high end only: ETA <9 min | ETA <9 min | ETA <11 min
+  then at 60 s the normal band: ETA 2-5 min
+
+=== Codex (user threads; 181 tasks in subagent rollouts left out): 394 tasks, 54% past 60 s
+  xhigh/max  231 tasks, 67% past 60 s -> flagged
+  high       105 tasks, 47% past 60 s
+  low/medium  58 tasks, 14% past 60 s
+
+  high end held, long held, all long w/ early short shown short: shown/real left climb at 60 s
+       70%        64%       70%           73%         33%                  13.5x          100%
+       75%        70%       75%           73%         33%                  17.6x            0%
+       80%        76%       80%           73%         33%                  21.3x            0%
+       85%        82%       85%           73%         33%                  27.3x            0%
+       90%        88%       90%           73%         33%                  37.9x            0%
+  per 100 prompts: 39 long tasks get an early signal, 15 short ones show it and end inside the minute.
+  a word instead of a number ('long one'): right on 72% of the tasks that show it, 83% of the ticks it is on screen.
+  xhigh/max at 10 / 30 / 50 s, high end 70%: ETA 2-4 min | ETA 2-4 min | ETA 2-5 min   high end only: ETA <4 min | ETA <4 min | ETA <5 min
+  xhigh/max at 10 / 30 / 50 s, high end 75%: ETA 2-5 min | ETA 2-6 min | ETA 2-6 min   high end only: ETA <5 min | ETA <6 min | ETA <6 min
+  xhigh/max at 10 / 30 / 50 s, high end 80%: ETA 2-7 min | ETA 2-7 min | ETA 2-8 min   high end only: ETA <7 min | ETA <7 min | ETA <8 min
+  xhigh/max at 10 / 30 / 50 s, high end 85%: ETA 2-8 min | ETA 2-9 min | ETA 2-10 min   high end only: ETA <8 min | ETA <9 min | ETA <10 min
+  xhigh/max at 10 / 30 / 50 s, high end 90%: ETA 2-12 min | ETA 2-12 min | ETA 2-12 min   high end only: ETA <12 min | ETA <12 min | ETA <12 min
+  then at 60 s the normal band: ETA 2-6 min

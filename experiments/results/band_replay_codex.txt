@@ -1,0 +1,48 @@
+394 Codex tasks from the 217 newest rollouts (subagent rollouts left out), 211 over 60 s
+
+Part 1: display rules. held = the high end covered the real end, over ticks showing a number (target 75%).
+no number = ticks showing 'running · 7m'. false <1 min = tasks that showed 'ETA <1 min' with 2+ min left.
+climbs = times per task the high end shown went up. Last column: what each rule shows at 60 s.
+
+rule                                 held  no number  false <1 min  climbs   at 60 s
+A  0.2.4: first range, only shrinks   48%        46%           22%     0.0   ETA 2-6 min
+    ends by 4 min: held 100%, number on 100% of ticks | 4-6.5 min: held 100%, number on 100% of ticks | over 6.5 min: held 4%, number on 39% of ticks
+B  0.2.5: recomputed each tick        76%        25%            0%     3.7   ETA 2-6 min
+    ends by 4 min: held 100%, number on 100% of ticks | 4-6.5 min: held 100%, number on 100% of ticks | over 6.5 min: held 64%, number on 67% of ticks
+C  A, re-anchored once passed         63%         9%            2%     0.8   ETA 2-6 min
+    ends by 4 min: held 100%, number on 100% of ticks | 4-6.5 min: held 100%, number on 100% of ticks | over 6.5 min: held 49%, number on 88% of ticks
+A, high end at 80%                    53%        40%           18%     0.0   ETA 2-7 min
+    ends by 4 min: held 100%, number on 100% of ticks | 4-6.5 min: held 100%, number on 100% of ticks | over 6.5 min: held 20%, number on 47% of ticks
+A, high end at 90%                    68%        25%            9%     0.0   ETA 2-12 min
+    ends by 4 min: held 100%, number on 100% of ticks | 4-6.5 min: held 100%, number on 100% of ticks | over 6.5 min: held 52%, number on 67% of ticks
+A, high end at 95%                    79%        16%            4%     0.0   ETA 2-19 min
+    ends by 4 min: held 100%, number on 100% of ticks | 4-6.5 min: held 100%, number on 100% of ticks | over 6.5 min: held 70%, number on 79% of ticks
+B, recomputed once a minute           73%        23%            0%     2.6   ETA 2-6 min
+    ends by 4 min: held 100%, number on 100% of ticks | 4-6.5 min: held 100%, number on 100% of ticks | over 6.5 min: held 60%, number on 69% of ticks
+
+B on the full history, at each elapsed minute:
+    1m ETA 2-6 min | 2m ETA 3-8 min | 3m ETA 4-9 min | 4m ETA 4-9 min | 5m ETA 5-10 min | 6m ETA 5-9 min | 7m ETA 5-12 min | 8m ETA 5-12 min
+
+Part 2: signals known at runtime. Effort and model of each task's first request (100% of tasks record an effort):
+    xhigh/max          231 tasks, 154 over 60 s (67%), median of those 182 s, 75% 428 s
+    high               105 tasks,  49 over 60 s (47%), median of those 152 s, 75% 290 s
+    low/medium          58 tasks,   8 over 60 s (14%)
+    gpt-6-luna         233 tasks, 123 over 60 s (53%), median of those 148 s, 75% 393 s
+    gpt-5.5            102 tasks,  58 over 60 s (57%), median of those 195 s, 75% 387 s
+    gpt-5.6-terra       58 tasks,  29 over 60 s (50%), median of those 208 s, 75% 551 s
+    gpt-5.4              1 tasks,   1 over 60 s (100%)
+    time factor (median of tasks over 60 s / everyone's): high 0.91, xhigh/max 1.09
+
+What each would show at 1, 3 and 6 min elapsed (one shared history, scaled by effort):
+    everyone (B) ETA 2-6 min | ETA 4-9 min | ETA 5-9 min
+    high         ETA 2-5 min | ETA 3-8 min | ETA 4-10 min
+    xhigh/max    ETA 2-6 min | ETA 4-9 min | ETA 5-11 min
+
+Leave-one-out. Skill = pinball loss on log(time left) against B on the same ticks, for the low end (50%) and
+the high end (75%); above 0 is better.
+B, as shipped in 0.2.5   held  76%, 5.2 min wide | skill vs B: low +0.0%, high +0.0% | by effort, held at min wide: high 63% at 5.2, low/medium 100% at 4.6, xhigh/max 78% at 5.3
+split by effort          held  73%, 4.7 min wide | skill vs B: low -0.3%, high +0.3% | by effort, held at min wide: high 62% at 5.2, low/medium 100% at 4.6, xhigh/max 76% at 4.5
+scale by effort          held  76%, 5.0 min wide | skill vs B: low -0.5%, high -0.9% | by effort, held at min wide: high 64% at 4.2, low/medium 100% at 4.2, xhigh/max 78% at 5.1
+split by model           held  78%, 5.9 min wide | skill vs B: low -0.8%, high -0.8% | by effort, held at min wide: high 71% at 7.4, low/medium 100% at 4.0, xhigh/max 79% at 5.8
+split by previous task   held  74%, 4.9 min wide | skill vs B: low -0.9%, high -0.3% | by effort, held at min wide: high 63% at 4.9, low/medium 100% at 4.3, xhigh/max 76% at 4.9
+scale by project         held  74%, 4.7 min wide | skill vs B: low -0.5%, high -0.9% | by effort, held at min wide: high 63% at 4.4, low/medium 100% at 4.9, xhigh/max 77% at 4.9

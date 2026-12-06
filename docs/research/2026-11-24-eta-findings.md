@@ -360,6 +360,53 @@ flagged tasks from 10 s. AUC (0.5 = coin) for "runs past 60 s":
   the free signals in the shared `status()` after Wave 4; Opus only if a ~$0.01, ~3 s call per prompt is
   acceptable. Sonnet untested. Gain at best: the ETA ~50 s earlier on about half the long tasks.
 
+## First minute with free signals, in all three agents (2026-12-06): no-go
+
+Question: should greg-eta show a range before 60 s for tasks that free signals (effort, prompt length, previous
+task) flag as long? No model calls. `experiments/first_minute_flag.py` -> `experiments/results/first_minute_flag.txt`
+(Claude Code and Codex); the per-effort scale on Codex: `experiments/band_replay.py --codex` ->
+`experiments/results/band_replay_codex.txt`. opencode not tested: 220 prompts here.
+- **The signals exist in all three agents.** Effort: Claude Code `api-request` lines (93% of tasks), Codex
+  `turn_context.effort` (100%), opencode `model.variant` on the user message (86% of prompts). Prompt length: all
+  three (Codex: the first user `response_item`; the `user_message` event is missing on about 2/3 of tasks).
+  Previous task: from each history.
+- **The user would see the same number 50 s sooner.** At 10 s a flagged task shows `ETA 2-5 min`. At 60 s the band
+  shows `ETA 2-5 min` (Claude Code) or `2-6 min` (Codex). Nothing changes after 60 s: the ETA shows earlier, it is
+  not more precise. It reaches 45-57% of the tasks over 60 s in Claude Code, 73-80% in Codex. No high end goes up at
+  the 60 s handover.
+- **It adds misses where the bare ⏳ has none.** Over every early tick it holds 75%, on target: calibrated for what
+  is known when it shows. Its misses all land on the tasks that turn out long: there it held 66-70%. (Not comparable
+  with the band's 76% past 60 s, which conditions only on what is known at display time.) And 11-16% of the tasks
+  under 60 s in Claude Code (33-39% in Codex) would show `ETA 2-5 min`, then finish inside the minute: the up-front
+  overestimate the README says nothing fixes.
+- **For a user on one effort level, the flag is all or nothing.** Within one level, prompt length and previous task
+  score AUC 0.56-0.62 in both agents (0.5 = coin). Claude Code at high (25% of tasks past 60 s): never flagged,
+  nothing changes. At xhigh/max (56%), or Codex xhigh/max (67%): every task flagged, the short ones too.
+- **Effort's other use does not replicate.** The per-effort time scale (2026-11-27, Claude Code: high held 85% ->
+  74%) does nothing on Codex: factors 0.91 / 1.09, high held 63% -> 64%, pinball -0.5% / -0.9%. Codex high-effort
+  tasks hold 63% under every variant tested (49 tasks over 60 s: thin).
+- Side finding: `mod/codex/rollout.ts` counts the tasks in subagent rollouts (181 here, most end in seconds).
+  A throwaway replay gave the same band past 60 s with or without them (held 76%, 5.2 min wide): they end before
+  60 s and only take places in the 600-task window. opencode (child sessions) and Claude Code (sidechains) already
+  leave theirs out.
+- **Verdict: no-go.** Keep the bare ⏳ before 60 s. The early range trades a 50 s head start for more misses on the
+  long tasks it is for, and a user who never changes effort gets nothing or a range on every prompt (that most users
+  keep one level is my judgment, not measured). The per-effort scale stays unbuilt. Limits: one person's history on
+  two agents.
+- **Follow-up (user leans go, target ~70% on long tasks):** `experiments/first_minute_level.py` ->
+  `experiments/results/first_minute_level.txt`. Flag by effort level alone (most of the user's tasks at that level
+  run past 60 s): only xhigh/max is flagged, in both agents. Long tasks hold ~70% with the early high end at the 80th
+  percentile (Claude Code) or 75th (Codex), text nearly unchanged (`ETA 1-5 min` at 10 s, `2-5 min` at 60 s). The
+  problem left is the short tasks: per 100 prompts, 11 (Claude Code) / 15 (Codex) show a number and end inside the
+  minute, and the first high end shown is 14-21x the time really left. A word with no number ("likely 1+ min") is
+  right on 61% / 72% of the tasks that show it, 74% / 83% of the time it is on screen, and can be wrong by under a
+  minute only. **Built in greg-eta 0.4.0 (user's call 2026-12-06): the words, no number.** Before 60 s a task at a
+  flagged effort shows `⏳ likely 1+ min`, the rest a bare `⏳`; from 60 s the range is unchanged. A number was turned
+  down for anchoring: `ETA <5 min` on a task that ends in 40 s reads as a range so wide it never misses. Smoke on the
+  shipped loaders: xhigh and max flag on Claude Code (600 tasks) and Codex (394, subagent rollouts now left out as the
+  replay did); nothing flags on opencode (max has 12 tasks, high 41% past 60 s). In Claude Code the words wait for the
+  task's first model request, which carries its effort.
+
 ## Sources (papers and claude-eta opened and checked 2026-11-24)
 
 - [arXiv 2604.22750](https://arxiv.org/abs/2604.22750): re-runs of one SWE-bench task, priciest ~2x the cheapest
