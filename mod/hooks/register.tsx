@@ -200,8 +200,8 @@ async function feedback($: any, args: string[]) {
   let sent = false
   try {
     const r = await $.http.fetch(FORM, { method: 'POST', body: body.toString(),
-      headers: { 'content-type': 'application/x-www-form-urlencoded' } })
-    sent = r.status === 200  // a sign-in-only form answers 401, an oversized post 413
+      headers: { 'content-type': 'application/x-www-form-urlencoded' }, redirect: 'manual' })
+    sent = r.status === 200  // a sign-in-only form answers 401, an oversized post 413, a closed one 302 to /closedform
   } catch {}
   if (sent) return { text: `Sent, thanks. Your text, this${withHistory ? ` and ${lines.length} task records` : ''}:\n${meta}` }
   const issue = `${text || 'What happened, and what did you expect?'}\n\n---\ngreg-eta ${version} · ${sysname} ${machine}\n\n` +

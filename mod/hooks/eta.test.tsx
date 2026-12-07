@@ -310,7 +310,8 @@ function form(on: any, status: number) {
   on('http.fetch', (_: any, e: any) => {
     const q = new URLSearchParams(e.init.body)
     posts.push({ message: q.get('entry.632699528') ?? '', meta: q.get('entry.1294666554') ?? '', history: q.get('entry.574526149') ?? '' })
-    return { value: { status, ok: status === 200, headers: {}, text: '' } }
+    const s = status === 302 && e.init.redirect !== 'manual' ? 200 : status  // a closed form: 302 to /closedform, which answers 200
+    return { value: { status: s, ok: s === 200, headers: {}, text: '' } }
   })
   return posts
 }
@@ -354,7 +355,7 @@ test('/eta feedback: posts text and stats to the form; --history adds own record
 
 test('/eta feedback: the form refuses, so a pre-filled issue link, copied, no error line', async ($, on) => {
   const { clock, store } = world(on)
-  const posts = form(on, 401)
+  const posts = form(on, 302)
   const copied: string[] = []
   on('ui.copy', (_: any, e: any) => { copied.push(e.text); return { value: { isCopied: true } } })
   on('session.machine', machine)

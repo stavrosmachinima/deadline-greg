@@ -1,6 +1,6 @@
 {
   "name": "deadline-greg",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "Give your agent a deadline: $deadline-greg:greg 10m <task>, or say \"you have 10 minutes\". It sees the clock and can't use tools after it. Logs on-time and done, locally, no prompt text.",
   "author": {
     "name": "stavrosmachinima"

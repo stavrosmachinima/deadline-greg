@@ -280,7 +280,7 @@ def send_feedback(message: str, meta: str, history: str) -> bool:
     req = urllib.request.Request(FORM, urlencode(dict(zip(FORM_FIELDS, (message, meta, history)))).encode())
     try:
         with urllib.request.urlopen(req, timeout=8) as r:
-            return r.status == 200
+            return r.status == 200 and r.url == FORM  # a closed form redirects to /closedform, which answers 200
     except OSError:  # URLError, HTTPError, timeout
         return False
 

@@ -322,8 +322,8 @@ def test_stats_via_prompt(tmp_path):
 
 
 class _Resp:
-    def __init__(self, status):
-        self.status = status
+    def __init__(self, status, url):
+        self.status, self.url = status, url
 
     def __enter__(self):
         return self
@@ -332,8 +332,8 @@ class _Resp:
         return False
 
 
-def _form(monkeypatch, status=200):
-    """Stand-in for Google's form: records each post's fields; `status` None = network down."""
+def _form(monkeypatch, status=200, url=None):
+    """Stand-in for Google's form: records each post's fields; `status` None = network down; `url` where it ended."""
     from urllib.error import URLError
     from urllib.parse import parse_qs
     posts = []
@@ -343,7 +343,7 @@ def _form(monkeypatch, status=200):
             raise URLError("down")
         assert req.full_url == g.FORM and timeout
         posts.append({k: v[0] for k, v in parse_qs(req.data.decode(), keep_blank_values=True).items()})
-        return _Resp(status)
+        return _Resp(status, url or g.FORM)
     monkeypatch.setattr(g.urllib.request, "urlopen", urlopen)
     return posts
 
@@ -373,8 +373,9 @@ def test_feedback_falls_back_to_the_issue_link(tmp_path, monkeypatch):
     from urllib.parse import parse_qs, urlsplit
     opened = []
     monkeypatch.setattr(g.webbrowser, "open", opened.append)
-    for status in (None, 401):  # network down; form behind a sign-in
-        posts = _form(monkeypatch, status)
+    closed = g.FORM.replace("formResponse", "closedform")
+    for status, end in ((None, None), (401, None), (200, closed)):  # network down; sign-in; closed (302, then 200)
+        posts = _form(monkeypatch, status, end)
         out = run(tmp_path, "UserPromptSubmit", ups("/greg feedback the clock is too loud"), 1300, {"DISPLAY": ":0"})
         url = out["reason"].splitlines()[-1]
         assert "couldn't send" in out["reason"] and opened[-1] == url and url.startswith(g.ISSUES)
