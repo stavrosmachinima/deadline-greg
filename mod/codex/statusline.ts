@@ -52,7 +52,7 @@ function footer(snap: any): object | null {
 function answer(m: any): object | undefined {
   switch (m.method) {
     case 'initialize':
-      return { protocolVersion: '2025-06-18', capabilities: { tools: {}, resources: {} }, serverInfo: { name: 'greg-eta', version: '0.4.0' } }
+      return { protocolVersion: '2025-06-18', capabilities: { tools: {}, resources: {} }, serverInfo: { name: 'greg-eta', version: '0.4.1' } }
     case 'ping': return {}
     case 'tools/list': return {
       tools: [{
