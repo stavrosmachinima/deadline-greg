@@ -183,6 +183,9 @@ anyone else. opencode and Codex have no `/eta` yet: tell me how the ETA did for 
 | `/greg stats` | How your deadlines went: share on time, your done answers, how late the late ones were, tool calls vs the agent's estimate. |
 | `/greg feedback [--history] <text>` | Send me a note, with your `/greg` log if you add `--history`. |
 
+In Claude Code, `/greg yes | partly | no`, `stats` and `feedback` show as "UserPromptSubmit operation blocked by hook".
+That is expected: Greg answers them himself, so the prompt never goes to the model and costs no tokens.
+
 ## FAQ
 
 **Can it tell me when my agent will finish?**

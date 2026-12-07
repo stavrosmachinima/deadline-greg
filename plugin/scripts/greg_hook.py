@@ -219,7 +219,7 @@ VERDICTS = ("yes", "partly", "no")
 
 
 def _block(reason: str) -> dict:
-    """Handled by the hook: no model turn. suppressOriginalPrompt hides the line (interactive UI unchecked)."""
+    """Handled by the hook: no model turn. suppressOriginalPrompt is meant to hide the prompt line; Claude Code 2.1.337 still shows it."""
     return {"decision": "block", "reason": reason, "suppressOriginalPrompt": True}
 
 
