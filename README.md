@@ -35,7 +35,7 @@ is running, it gets answerable.
 
 Deadline Greg is two plugins. **greg-eta** shows the time left beside your prompt in Claude Code, opencode or
 Codex, from your own history. **`/greg`** goes the other way: Greg sets the time, and the agent fits the work to it.
-`/greg` runs in Claude Code and opencode.
+`/greg` runs in Claude Code, opencode and Codex.
 
 ## Numbers
 
@@ -152,16 +152,20 @@ For `/greg`, add the adapter's full path to the `plugin` list in `~/.config/open
 Restart opencode. greg-eta needs nothing else: opencode runs it. `/greg` works as in Claude Code, and needs
 `python3`; Greg's own answers (stats, the stop line) show as a toast.
 
-**Codex** (tested on 0.174; greg-eta only; experimental, as Codex's custom status line is). Needs Node 22.18 or
-later.
+**Codex** (tested on 0.174). Install one or both:
 
 ```bash
 codex plugin marketplace add stavrosmachinima/deadline-greg
 codex plugin add greg-eta@greg
+codex plugin add deadline-greg@greg
 ```
 
-In Codex, turn on "Custom status line" in `/experimental`, restart Codex, then pick greg-eta in `/statusline` >
-Choose a status line provider.
+greg-eta needs Node 22.18 or later and Codex's custom status line, which is experimental: turn on "Custom status
+line" in `/experimental`, restart Codex, then pick greg-eta in `/statusline` > Choose a status line provider.
+
+`/greg` needs `python3`. Codex runs a plugin's hooks only after you trust them: open `/hooks` in Codex and trust
+deadline-greg's, after the install and again after each update. In Codex the command is `$deadline-greg:greg`, as in
+`$deadline-greg:greg 10m <task>` or `$deadline-greg:greg stats`. A deadline in plain English works as in Claude Code.
 
 Both plugins are a beta, calibrated on one person. If you try them, `/eta feedback --history <text>` and
 `/greg feedback <text>` send me your numbers, never your prompts. That is the only way to learn whether it holds for
@@ -195,8 +199,8 @@ names. The `/greg` log names projects by a keyed hash. `greg audit` is under 300
 [greg/](greg/). Read them before 3pm.
 
 **Only Claude Code?**
-No. greg-eta runs in Claude Code, opencode and Codex, each from its own history. `/greg` runs in Claude Code and
-opencode. See [Install](#install).
+No. greg-eta runs in Claude Code, opencode and Codex, each from its own history. `/greg` runs in all three too.
+See [Install](#install).
 
 **Why "Greg"?**
 Every company has one.

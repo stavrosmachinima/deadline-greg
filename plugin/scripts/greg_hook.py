@@ -402,6 +402,7 @@ def handle(event: str, payload: dict, now: float, data: Path, env: dict) -> dict
     out = _handle(event, payload, now, data, env)
     if out and env.get("GREG_AGENT") == "codex":  # ponytail: one rename at the edge beats a name in every message
         out = json.loads(json.dumps(out).replace("/greg", "$deadline-greg:greg"))
+        out.pop("suppressOriginalPrompt", None)  # a Claude Code key: Codex fails the whole reply on it and runs the prompt
     return out
 
 

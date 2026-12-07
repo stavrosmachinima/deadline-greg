@@ -446,10 +446,15 @@ def test_codex_countdown_on_post_tool_use(tmp_path):
     assert out == {"hookEventName": "PostToolUse", "additionalContext": "Greg: 6m 12s left."}
 
 
+# Codex 0.174's hook output schema (additionalProperties: false): one key outside it fails the whole reply
+CODEX_KEYS = {"continue", "decision", "hookSpecificOutput", "reason", "stopReason", "suppressOutput", "systemMessage"}
+
+
 def test_codex_names_its_command(tmp_path):
     codex = {"GREG_AGENT": "codex"}
     out = run(tmp_path, "UserPromptSubmit", ups("$deadline-greg:greg stats"), 1000, codex)
     assert "$deadline-greg:greg 10m" in out["reason"] and "/greg" not in out["reason"]
+    assert set(out) <= CODEX_KEYS  # else Codex runs the prompt as a model turn
     start(tmp_path, env=codex)
     line = run(tmp_path, "Stop", stop(), 1200, codex)["systemMessage"]
     assert line.endswith("Was it done? $deadline-greg:greg yes | partly | no")
@@ -459,3 +464,11 @@ def test_codex_names_its_command(tmp_path):
 def test_feedback_meta_names_the_agent():
     assert g.feedback_meta("deadline-greg", "s", "codex").split(" · ")[1] == "codex"
     assert g.feedback_meta("deadline-greg", "s", "").split(" · ")[1] == "claude-code"
+
+
+def test_codex_deny_fits_its_schema(tmp_path):
+    codex = {"GREG_AGENT": "codex"}
+    start(tmp_path, env=codex)
+    out = run(tmp_path, "PreToolUse", tool(), 1661, codex)  # past the grace: deny plus continue:false
+    assert set(out) <= CODEX_KEYS
+    assert set(out["hookSpecificOutput"]) <= {"hookEventName", "permissionDecision", "permissionDecisionReason"}
