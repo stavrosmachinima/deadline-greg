@@ -1,6 +1,6 @@
 // Past task durations and the running task from Codex rollout files (~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl).
 // Reads only task start/end events, effort and the session's source; prompt text and paths in the files are never kept.
-import { closeSync, openSync, readdirSync, readSync, statSync } from 'node:fs'
+import { closeSync, fstatSync, openSync, readdirSync, readSync, statSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Past } from '../hooks/eta.ts'
@@ -60,8 +60,28 @@ export function follow(t: Tail): Tail {
   try { n = readSync(fd, buf, 0, buf.length, t.offset) } finally { closeSync(fd) }
   const all = Buffer.concat([t.rest, buf.subarray(0, n)])
   const cut = all.lastIndexOf(0x0a) + 1
-  // rest is copied: a view into all would keep the whole chunk read (the full rollout, on a first read) alive
+  // rest is copied: a view into all would keep the whole chunk read (the newest task, on a first read) alive
   return { path: t.path, offset: t.offset + n, rest: Buffer.from(all.subarray(cut)), ...running(all.subarray(0, cut).toString('utf8').split('\n'), t) }
+}
+
+// With their quotes: a tool output that quotes an event holds \"task_started\", whose escaped quotes never match.
+const MARKS = ['task_started', 'task_complete', 'turn_aborted'].map(t => Buffer.from(`"type":"${t}"`))
+
+// Where a thread's first read starts: just before its newest task event, found reading backwards, so a long thread
+// costs its newest task, not its whole history (a full read is ~2.3 ms/MB, on the status line's reply path).
+export function lastTaskAt(path: string, step = 1 << 20): number {
+  const fd = openSync(path, 'r')
+  try {
+    const size = fstatSync(fd).size, buf = Buffer.alloc(step + 64)
+    for (let end = size; end > 0; end -= step) {
+      const from = Math.max(0, end - step)
+      const n = readSync(fd, buf, 0, Math.min(end + 64, size) - from, from)  // 64 bytes past end: a mark cut at the edge still matches
+      const hit = Math.max(...MARKS.map(m => buf.subarray(0, n).lastIndexOf(m)))
+      // the event's type sits ~100 bytes into its line; the cut line 4 KB back fails JSON.parse and is skipped
+      if (hit >= 0) return Math.max(0, from + hit - 4096)
+    }
+    return 0
+  } finally { closeSync(fd) }
 }
 
 // A folder it cannot read (say, left root-owned by `sudo codex`) is skipped, not the whole history.

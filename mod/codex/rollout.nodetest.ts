@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { appendFileSync, chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { codexDurations, follow, loadCodexHistory, rolloutFor, running } from './rollout.ts'
+import { codexDurations, follow, lastTaskAt, loadCodexHistory, rolloutFor, running } from './rollout.ts'
 
 const root = mkdtempSync(join(tmpdir(), 'codex-rollout-'))
 after(() => rmSync(root, { recursive: true, force: true }))  // /tmp is often RAM
@@ -96,6 +96,19 @@ test('follow starts over when the file was rewritten shorter', () => {
   assert.deepEqual([t.since, t.effort], [1000, 'max'])
   writeFileSync(f, started(2000) + '\n')
   assert.deepEqual([follow(t).since, follow(t).effort], [2000, null])
+})
+
+test('lastTaskAt: a first read from the newest task event matches a full read, at any step', () => {
+  const f = join(mkdtempSync(join(root, 'codex-last-')), 'rollout.jsonl')
+  // tool output that quotes a task event (escaped in the file) and has 2-byte characters to cut in half
+  const out = ev({ type: 'exec_command_end', aggregated_output: 'é'.repeat(9000) + ' {"type":"task_started"} {"type":"task_complete"}' })
+  const lines = [meta({}), started(1000), ctx('low'), out, done(1000, 1100, 100_000), out, started(2000), out, ctx('max'), out, aborted, out]
+  const read = (offset: number) => { const t = follow({ path: f, offset, rest: Buffer.alloc(0), since: null }); return [t.since, t.effort, t.offset] }
+  for (let n = 1; n <= lines.length; n++) {
+    writeFileSync(f, lines.slice(0, n).join('\n') + '\n')
+    for (const step of [17, 300, 4096, 1 << 20]) assert.deepEqual(read(lastTaskAt(f, step)), read(0), `${n} lines, step ${step}`)
+    if (n === 10) assert.ok(lastTaskAt(f) > 30_000)  // of the ~36 KB before the newest start, only 4 KB is read
+  }
 })
 
 test('loadCodexHistory: newest tasks across files; empty home gives []', async () => {

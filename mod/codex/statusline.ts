@@ -4,7 +4,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { longEfforts, status } from '../hooks/eta.ts'
-import { follow, loadCodexHistory, rolloutFor, type Tail } from './rollout.ts'
+import { follow, lastTaskAt, loadCodexHistory, rolloutFor, type Tail } from './rollout.ts'
 
 const HOME = process.env.CODEX_HOME || join(homedir(), '.codex')
 const URI = 'ui://greg-eta/footer'
@@ -40,7 +40,7 @@ function footer(snap: any): object | null {
   if (!t) {
     const path = rolloutFor(HOME, id)
     if (!path) return null
-    t = { path, offset: 0, rest: Buffer.alloc(0), since: null }
+    t = { path, offset: lastTaskAt(path), rest: Buffer.alloc(0), since: null }
   }
   t = follow(t)
   tails.set(id, t)
@@ -52,7 +52,7 @@ function footer(snap: any): object | null {
 function answer(m: any): object | undefined {
   switch (m.method) {
     case 'initialize':
-      return { protocolVersion: '2025-06-18', capabilities: { tools: {}, resources: {} }, serverInfo: { name: 'greg-eta', version: '0.4.1' } }
+      return { protocolVersion: '2025-06-18', capabilities: { tools: {}, resources: {} }, serverInfo: { name: 'greg-eta', version: '0.4.2' } }
     case 'ping': return {}
     case 'tools/list': return {
       tools: [{

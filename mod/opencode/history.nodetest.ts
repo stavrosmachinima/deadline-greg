@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { DatabaseSync } from 'node:sqlite'
 import { HISTORY_SQL, loadOpencodeHistory, opencodeDurations } from './history.ts'
 
 const msg = (sid: string, role: string, created: number, completed?: number, error?: unknown, variant?: string) =>
@@ -65,4 +66,25 @@ test('db errors give an empty history', () => {
 
 test('the query keeps top-level sessions only', () => {
   assert.match(HISTORY_SQL, /parent_id IS NULL/i)
+})
+
+test('a reload from the oldest kept task gives the same 600 tasks as a full read', () => {
+  const db = new DatabaseSync(':memory:')
+  db.exec('CREATE TABLE session (id TEXT, parent_id TEXT); CREATE TABLE message (id TEXT, session_id TEXT, time_created INTEGER, data TEXT)')
+  db.exec("INSERT INTO session VALUES ('a', NULL), ('b', NULL), ('sub', 'a')")
+  const add = db.prepare('INSERT INTO message VALUES (?, ?, ?, ?)')
+  let id = 0
+  const put = (r: { session_id: string; data: string }) => add.run(String(id++), r.session_id, JSON.parse(r.data).time.created, r.data)
+  // 700 tasks over two sessions that overlap in time, plus a subagent's, so the cut lands mid-session
+  for (let i = 0; i < 700; i++) {
+    const s = i % 3 ? 'a' : 'b', t = i * 1e6
+    for (const r of [msg(s, 'user', t), msg(s, 'assistant', t + 1, t + 2e5), msg(s, 'assistant', t + 2e5, t + (i + 300) * 1000)]) put(r)
+    put(msg('sub', 'user', t + 5))
+  }
+  const full = loadOpencodeHistory(db)
+  assert.equal(full.length, 600)
+  assert.deepEqual(loadOpencodeHistory(db, full[599].start), full)
+  // a task that ended later pushes the oldest out; the reload still reads none of the older ones
+  for (const r of [msg('a', 'user', 7e8), msg('a', 'assistant', 7e8 + 1, 7e8 + 50_000)]) put(r)
+  assert.deepEqual(loadOpencodeHistory(db, full[599].start), loadOpencodeHistory(db))
 })
