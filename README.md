@@ -61,7 +61,7 @@ steps (8x spread), not slow ones (2x), and nothing in the prompt says how many.
 **While it runs.** greg-eta's range, replayed on each machine's own history: it held 76% on my work PC and 89% on
 my own machine, against a 75% aim. 89% means too wide there, the safe way to miss. Replayed the same way on my
 opencode history (191 tasks, 74 past the first minute) and my Codex history (394 tasks, 211 past it), it held 76% on
-both. Small samples, one person. Most tasks end inside the first minute, so before then it shows no number: a bare
+both. Live on my work PC, over 150 real tasks, it held 76%. Small samples, one person. Most tasks end inside the first minute, so before then it shows no number: a bare
 `⏳`, or `⏳ likely 1+ min` at an effort level where most of your past tasks ran longer. Method, tables and limits: [the writeup](docs/post/i-timed-1000-agent-tasks.md) and
 [the ETA findings](docs/research/2026-11-24-eta-findings.md).
 
