@@ -1,6 +1,7 @@
 import json,glob,re,os
 d=json.load(open(glob.glob(os.path.expanduser('~/.claude/plugins/store/greg-eta_greg-*.json'))[0]))
-rs=[v for k,v in d.items() if k.startswith('task:') and v.get('model') and v.get('shown')]
+# tasks that showed a range: shown also logs '' and 'likely 1+ min', which hr skips but the Counter below would count
+rs=[v for k,v in d.items() if k.startswith('task:') and v.get('model') and any(t.startswith('ETA') for _,t in v.get('shown') or [])]
 def hr(rs):
   on=held=0;n=0
   for r in rs:

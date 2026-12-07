@@ -1,9 +1,12 @@
-import { test } from 'node:test'
+import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
-import { appendFileSync, chmodSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { appendFileSync, chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { codexDurations, follow, loadCodexHistory, rolloutFor, running } from './rollout.ts'
+
+const root = mkdtempSync(join(tmpdir(), 'codex-rollout-'))
+after(() => rmSync(root, { recursive: true, force: true }))  // /tmp is often RAM
 
 const ev = (payload: object) => JSON.stringify({ timestamp: '2026-12-02T16:41:31.323Z', type: 'event_msg', payload })
 const started = (at: number, trigger?: string) =>
@@ -60,7 +63,7 @@ test('running: the open task_started, closed by task_complete or turn_aborted, w
 })
 
 test('rolloutFor finds the thread in an older date folder', () => {
-  const home = mkdtempSync(join(tmpdir(), 'codex-home-'))
+  const home = mkdtempSync(join(root, 'codex-home-'))
   for (const [day, id] of [['2026/11/30', 'abc-123'], ['2026/12/01', 'zzz-999'], ['2026/12/02', 'yyy-888']]) {
     mkdirSync(join(home, 'sessions', day), { recursive: true })
     writeFileSync(join(home, 'sessions', day, `rollout-${day.replaceAll('/', '-')}T10-00-00-${id}.jsonl`), '')
@@ -70,7 +73,7 @@ test('rolloutFor finds the thread in an older date folder', () => {
 })
 
 test('follow reads only what was appended, across a line cut mid-character', () => {
-  const f = join(mkdtempSync(join(tmpdir(), 'codex-tail-')), 'rollout.jsonl')
+  const f = join(mkdtempSync(join(root, 'codex-tail-')), 'rollout.jsonl')
   const end = Buffer.from(ev({ type: 'task_complete', started_at: 1000, completed_at: 1090, last_agent_message: 'έτοιμο' }) + '\n')
   const cut = end.indexOf(Buffer.from('έ')) + 1  // inside the two bytes of 'έ'
   writeFileSync(f, Buffer.concat([Buffer.from(started(1000) + '\n'), end.subarray(0, cut)]))
@@ -86,8 +89,17 @@ test('follow reads only what was appended, across a line cut mid-character', () 
   assert.deepEqual([follow(t).since, follow(t).effort], [2000, 'max'])  // effort arrives after the start
 })
 
+test('follow starts over when the file was rewritten shorter', () => {
+  const f = join(mkdtempSync(join(root, 'codex-tail-')), 'rollout.jsonl')
+  writeFileSync(f, [started(1000), ctx('max'), ...busy].join('\n') + '\n')
+  const t = follow({ path: f, offset: 0, rest: Buffer.alloc(0), since: null })
+  assert.deepEqual([t.since, t.effort], [1000, 'max'])
+  writeFileSync(f, started(2000) + '\n')
+  assert.deepEqual([follow(t).since, follow(t).effort], [2000, null])
+})
+
 test('loadCodexHistory: newest tasks across files; empty home gives []', async () => {
-  const home = mkdtempSync(join(tmpdir(), 'codex-home-'))
+  const home = mkdtempSync(join(root, 'codex-home-'))
   assert.deepEqual(await loadCodexHistory(home), [])
   mkdirSync(join(home, 'sessions/2026/12/01'), { recursive: true })
   writeFileSync(join(home, 'sessions/2026/12/01/rollout-a.jsonl'), [started(100), done(100, 200, 100_000)].join('\n'))
@@ -97,7 +109,7 @@ test('loadCodexHistory: newest tasks across files; empty home gives []', async (
 
 // A root-owned file or date folder (left by a `sudo codex` run) used to wipe the whole history.
 test('a file or folder it cannot read is skipped; the rest still counts', { skip: process.getuid?.() === 0 && 'root reads everything' }, async () => {
-  const home = mkdtempSync(join(tmpdir(), 'codex-home-'))
+  const home = mkdtempSync(join(root, 'codex-home-'))
   const day = (d: string) => { const p = join(home, 'sessions', d); mkdirSync(p, { recursive: true }); return p }
   writeFileSync(join(day('2026/12/01'), 'rollout-a-t1.jsonl'), [started(100), done(100, 200, 100_000)].join('\n'))
   writeFileSync(join(day('2026/12/01'), 'rollout-b-t2.jsonl'), [started(500), done(500, 530, 30_000)].join('\n'))

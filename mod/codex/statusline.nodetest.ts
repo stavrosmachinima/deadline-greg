@@ -38,6 +38,13 @@ function bigFixture(): string {  // ~35 MB of lines the loader must parse: sever
   return home
 }
 
+function emptyFixture(): string {  // a running thread, no finished task yet
+  const home = mkdtempSync(join(tmpdir(), 'codex-empty-'))
+  mkdirSync(join(home, 'sessions/2026/12/02'), { recursive: true })
+  writeFileSync(join(home, 'sessions/2026/12/02/rollout-2026-12-02T00-00-00-open-1.jsonl'), ev({ type: 'task_started', started_at: NOW - 100 }) + '\n')
+  return home
+}
+
 function server(home: string) {
   const p = spawn(process.execPath, [join(import.meta.dirname, 'statusline.ts')], { env: { ...process.env, CODEX_HOME: home } })
   const waiting = new Map<number, (r: any) => void>()
@@ -62,7 +69,7 @@ function server(home: string) {
   return { p, call, read, extra }
 }
 
-const homes = [fixture(), mkdtempSync(join(tmpdir(), 'codex-empty-')), bigFixture(), fixture()]
+const homes = [fixture(), emptyFixture(), bigFixture(), fixture()]
 const [main, empty, big, gone] = homes.map(server)
 after(() => {  // /tmp is often RAM: the big fixture alone is ~35 MB
   for (const s of [main, empty, big, gone]) s.p.kill()
@@ -112,9 +119,8 @@ test('nothing when the thread is not running or not found', async () => {
   assert.equal(await main.read('no-such-thread', 'working'), null)
 })
 
-test('empty CODEX_HOME while working: no tree, never NaN', async () => {
-  const t = await empty.read('open-1', 'working')
-  assert.ok(t === null || /^⏳ running · \d+m$/.test(t.children[0]))
+test('a running thread with no history yet: its running time, never NaN', async () => {
+  assert.equal((await empty.read('open-1', 'working')).children[0], `⏳ ${status(100, []).text}`)
 })
 
 test('a reload that finds no history keeps the old one', async () => {

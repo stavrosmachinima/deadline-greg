@@ -60,7 +60,8 @@ export function follow(t: Tail): Tail {
   try { n = readSync(fd, buf, 0, buf.length, t.offset) } finally { closeSync(fd) }
   const all = Buffer.concat([t.rest, buf.subarray(0, n)])
   const cut = all.lastIndexOf(0x0a) + 1
-  return { path: t.path, offset: t.offset + n, rest: all.subarray(cut), ...running(all.subarray(0, cut).toString('utf8').split('\n'), t) }
+  // rest is copied: a view into all would keep the whole chunk read (the full rollout, on a first read) alive
+  return { path: t.path, offset: t.offset + n, rest: Buffer.from(all.subarray(cut)), ...running(all.subarray(0, cut).toString('utf8').split('\n'), t) }
 }
 
 // A folder it cannot read (say, left root-owned by `sudo codex`) is skipped, not the whole history.
