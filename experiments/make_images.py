@@ -140,7 +140,7 @@ def band_svg():
  .box{{fill:none;stroke:#5a5a55;stroke-width:1.2}} .hl{{fill:none;stroke:#3987e5;stroke-width:1.5}}</style>
 <rect width="{W}" height="{H}" rx="12" fill="#1a1a19"/>
 {rows}
-<text x="{ex - 250}" y="{ey}" class="c">greg-eta: time left, from your past tasks →</text>
+<text x="{ex - 14:.1f}" y="{ey}" class="c" text-anchor="end">greg-eta: time left →</text>
 <rect x="{ex - 8:.1f}" y="{ey - 17}" width="{len(eta) * cw + 16:.1f}" height="25" rx="6" class="hl"/>
 <text x="{ex:.1f}" y="{ey}" class="e">{eta}</text>
 <rect x="16" y="{ey + 18}" width="{W - 32}" height="40" rx="6" class="box"/>

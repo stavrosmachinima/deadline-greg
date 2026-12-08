@@ -5,7 +5,7 @@
  .box{fill:none;stroke:#5a5a55;stroke-width:1.2} .hl{fill:none;stroke:#3987e5;stroke-width:1.5}</style>
 <rect width="760" height="330" rx="12" fill="#1a1a19"/>
 <text x="24" y="40" class="p" xml:space="preserve">&gt; refactor the upload handler and update its tests</text><text x="24" y="62" class="" xml:space="preserve"></text><text x="24" y="84" class="a" xml:space="preserve">● Read(src/upload/handler.ts)</text><text x="24" y="106" class="a" xml:space="preserve">● Edit(src/upload/handler.ts)</text><text x="24" y="128" class="a" xml:space="preserve">● Bash(npm test -- upload)</text><text x="24" y="150" class="d" xml:space="preserve">  ⎿  14 passed, 2 failed</text><text x="24" y="172" class="a" xml:space="preserve">● Edit(src/upload/handler.test.ts)</text><text x="24" y="194" class="w" xml:space="preserve">✻ Working… (1m 40s)</text>
-<text x="376.40999999999997" y="224" class="c">greg-eta: time left, from your past tasks →</text>
+<text x="612.4" y="224" class="c" text-anchor="end">greg-eta: time left →</text>
 <rect x="618.4" y="207" width="125.6" height="25" rx="6" class="hl"/>
 <text x="626.4" y="224" class="e">⏳ ETA 3-4 min</text>
 <rect x="16" y="242" width="728" height="40" rx="6" class="box"/>
