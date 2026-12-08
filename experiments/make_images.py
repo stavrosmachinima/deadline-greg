@@ -149,10 +149,34 @@ def band_svg():
 '''
 
 
+def social_svg():
+    """GitHub social preview, 1280x640, Greg pinned on 'Is it done YET?'. PNG for Settings > Social preview:
+    rsvg-convert assets/social-preview.svg -o assets/social-preview.png"""
+    g = (HERE.parent / "assets" / "greg.svg").read_text()
+    inner = g[g.index(">") + 1:g.rindex("</svg>")]
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640">
+<rect width="1280" height="640" fill="#fafaf7"/>
+<svg x="20" y="120" width="720" height="520" viewBox="0 0 540 390">{inner}</svg>
+<text x="760" y="290" class="k1">Deadline Greg</text>
+<text x="760" y="348" class="k2">A live ETA for your coding agent</text>
+<rect x="760" y="392" width="330" height="72" rx="14" fill="#1a1a19"/>
+<text x="788" y="440" class="k3">⏳ ETA 3-4 min</text>
+<text x="760" y="530" class="k4">Claude Code · Codex · opencode</text>
+<text x="760" y="564" class="k4">github.com/stavrosmachinima/deadline-greg</text>
+<style>.say{{animation:none;opacity:0}} .say3{{opacity:1}}
+ .k1,.k2,.k4{{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;text-anchor:start}}
+ .k1{{font-size:68px;font-weight:800;fill:#0b0b0b}} .k2{{font-size:32px;font-weight:500;fill:#3a3a37}}
+ .k3{{font:700 36px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;fill:#f0efec;text-anchor:start}}
+ .k4{{font-size:22px;font-weight:500;fill:#6b6a64}}</style>
+</svg>
+'''
+
+
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "card.svg").write_text(card_svg())
     (OUT / "time-left.svg").write_text(chart_svg())
     (OUT / "vs.svg").write_text(vs_svg())
     (OUT / "band.svg").write_text(band_svg())
+    (HERE.parent / "assets" / "social-preview.svg").write_text(social_svg())
     print("wrote", *sorted(p.name for p in OUT.iterdir()))

@@ -1,0 +1,130 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640">
+<rect width="1280" height="640" fill="#fafaf7"/>
+<svg x="20" y="120" width="720" height="520" viewBox="0 0 540 390">
+  <style>
+    .ink { stroke: #111; fill: none; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+    .thin { stroke-width: 4; }
+    .solid { fill: #111; }
+    .paper { fill: #fff; }
+    .red { stroke: #e5484d; }
+    .redfill { fill: #e5484d; }
+    text { font-family: ui-rounded, "Arial Rounded MT Bold", "Trebuchet MS", system-ui, sans-serif; font-weight: 800; fill: #111; text-anchor: middle; }
+    @media (prefers-color-scheme: dark) {
+      .ink { stroke: #ececec; } .solid { fill: #ececec; } .paper { fill: #0d1117; } text { fill: #ececec; }
+    }
+
+    /* Greg is never calm */
+    .brows { animation: fume 1.2s ease-in-out infinite; }
+    @keyframes fume { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(5px); } }
+    .mouth { transform-box: fill-box; transform-origin: center; animation: yell 0.45s ease-in-out infinite alternate; }
+    @keyframes yell { from { transform: scaleY(0.45); } to { transform: scaleY(1.1); } }
+    .vein { transform-box: fill-box; transform-origin: center; animation: pop 0.9s ease-in-out infinite; }
+    @keyframes pop { 0%, 100% { transform: scale(0.8); } 40% { transform: scale(1.25); } }
+    .arm { transform-origin: 350px 400px; animation: tap 0.6s ease-in-out infinite; }
+    @keyframes tap { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(4deg); } }
+    .hand-fast { transform-origin: 344px 292px; animation: spin 1.5s linear infinite; }
+    .hand-slow { transform-origin: 344px 292px; animation: spin 18s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* three demands, three seconds each */
+    .say { opacity: 0; animation: say 9s infinite; }
+    .say2 { animation-delay: 3s; }
+    .say3 { animation-delay: 6s; }
+    @keyframes say { 0% { opacity: 0; } 2%, 30% { opacity: 1; } 33%, 100% { opacity: 0; } }
+
+    @media (prefers-reduced-motion: reduce) {
+      * { animation: none !important; }
+      .say1 { opacity: 1; }
+    }
+  </style>
+
+  <defs>
+    <!-- wobbly marker lines that "boil" like a hand-drawn cartoon -->
+    <filter id="marker" x="-5%" y="-5%" width="110%" height="110%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="1">
+        <animate attributeName="seed" values="1;4;7;1" dur="0.36s" calcMode="discrete" repeatCount="indefinite"/>
+      </feTurbulence>
+      <feDisplacementMap in="SourceGraphic" scale="3.5"/>
+    </filter>
+  </defs>
+
+  <g filter="url(#marker)">
+    <!-- shoulders, shirt, tie -->
+    <path class="ink" d="M30 392 C40 322 92 300 140 296 M210 296 C262 300 312 320 326 392"/>
+    <path class="ink thin" d="M142 270 L142 298 L175 322 L208 298 L208 270"/>
+    <path class="ink thin" d="M142 298 L128 318 M208 298 L222 318"/>
+    <path class="redfill" d="M167 322 L183 322 L188 336 L196 392 L154 392 L162 336 Z"/>
+    <path class="ink thin" d="M167 322 L183 322 L188 336 L196 392 M154 392 L162 336 L167 322 M162 336 L188 336"/>
+
+    <!-- head -->
+    <path class="paper" d="M88 158 C84 86 132 58 176 58 C228 59 266 90 264 160 C262 222 244 270 176 276 C108 273 92 222 88 158 Z"/>
+    <path class="ink" d="M88 158 C84 86 132 58 176 58 C228 59 266 90 264 160 C262 222 244 270 176 276 C108 273 92 222 88 158 Z"/>
+    <!-- ears -->
+    <path class="ink thin" d="M90 150 C70 140 68 178 92 186 M262 150 C282 140 284 178 260 186"/>
+    <!-- three brave hairs of a comb-over -->
+    <path class="ink thin" d="M112 112 C140 70 210 62 246 100 M120 118 C150 84 206 78 238 104 M98 132 C96 118 102 108 110 102"/>
+    <!-- chin -->
+    <path class="ink thin" d="M140 262 C158 272 194 272 212 262"/>
+
+    <!-- forehead vein -->
+    <g class="vein">
+      <path class="ink thin red" d="M224 104 C226 114 226 114 236 116 M246 104 C244 114 244 114 234 116 M224 128 C226 118 226 118 236 116 M246 128 C244 118 244 118 234 116"/>
+    </g>
+
+    <!-- angry brows -->
+    <g class="brows">
+      <path class="ink" style="stroke-width:11" d="M114 130 L162 146"/>
+      <path class="ink" style="stroke-width:11" d="M190 146 L238 130"/>
+    </g>
+    <!-- eyes -->
+    <circle class="solid" cx="142" cy="162" r="6"/>
+    <circle class="solid" cx="210" cy="162" r="6"/>
+    <!-- nose -->
+    <path class="ink thin" d="M176 158 C168 182 164 192 176 196 C184 198 190 194 188 189"/>
+    <!-- mustache -->
+    <path class="solid" d="M134 214 C150 196 170 202 176 207 C182 202 202 196 218 214 C202 210 188 216 176 213 C164 216 150 210 134 214 Z"/>
+    <!-- yelling mouth -->
+    <g class="mouth">
+      <ellipse class="solid" cx="176" cy="236" rx="22" ry="14"/>
+      <path class="redfill" d="M162 242 C168 236 184 236 190 242 C184 248 168 248 162 242 Z"/>
+    </g>
+
+    <!-- forearm, watch and fist, shaking at you -->
+    <g class="arm">
+      <path class="paper" d="M326 400 L320 258 L368 258 L376 400 Z"/>
+      <path class="ink" d="M326 400 L320 262 M376 400 L368 262"/>
+      <rect class="paper" x="316" y="276" width="56" height="32" rx="6"/>
+      <rect class="ink thin" x="316" y="276" width="56" height="32" rx="6"/>
+      <circle class="paper" cx="344" cy="292" r="25"/>
+      <circle class="ink" cx="344" cy="292" r="25"/>
+      <line class="ink thin red hand-fast" x1="344" y1="292" x2="344" y2="273"/>
+      <line class="ink thin hand-slow" x1="344" y1="292" x2="356" y2="292"/>
+      <circle class="solid" cx="344" cy="292" r="3"/>
+      <!-- fist, index finger up -->
+      <path class="paper" d="M318 262 C306 240 314 214 336 212 L338 168 C338 156 354 156 354 168 L354 214 C372 214 380 236 370 262 Z"/>
+      <path class="ink" d="M318 262 C306 240 314 214 336 212 L338 168 C338 156 354 156 354 168 L354 214 C372 214 380 236 370 262"/>
+      <path class="ink thin" d="M336 212 C346 218 356 222 368 226 M322 236 C338 236 352 238 366 244"/>
+    </g>
+
+    <!-- speech bubble -->
+    <path class="paper" d="M300 22 L520 22 C530 22 534 28 534 36 L534 128 C534 136 530 142 520 142 L318 142 L276 176 L292 142 C282 142 286 136 286 128 L286 36 C286 28 290 22 300 22 Z"/>
+    <path class="ink" d="M300 22 L520 22 C530 22 534 28 534 36 L534 128 C534 136 530 142 520 142 L318 142 L276 176 L292 142 C282 142 286 136 286 128 L286 36 C286 28 290 22 300 22 Z"/>
+  </g>
+
+  <!-- text stays crisp, outside the wobble filter -->
+  <text class="say say1" x="410" y="96" font-size="34">3pm <tspan fill="#e5484d">SHARP.</tspan></text>
+  <text class="say say2" x="410" y="74" font-size="27">15 minutes.<tspan x="410" dy="36">You hear me?</tspan></text>
+  <text class="say say3" x="410" y="74" font-size="27">Is it done<tspan x="410" dy="36" fill="#e5484d">YET?</tspan></text>
+</svg>
+<text x="760" y="290" class="k1">Deadline Greg</text>
+<text x="760" y="348" class="k2">A live ETA for your coding agent</text>
+<rect x="760" y="392" width="330" height="72" rx="14" fill="#1a1a19"/>
+<text x="788" y="440" class="k3">⏳ ETA 3-4 min</text>
+<text x="760" y="530" class="k4">Claude Code · Codex · opencode</text>
+<text x="760" y="564" class="k4">github.com/stavrosmachinima/deadline-greg</text>
+<style>.say{animation:none;opacity:0} .say3{opacity:1}
+ .k1,.k2,.k4{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;text-anchor:start}
+ .k1{font-size:68px;font-weight:800;fill:#0b0b0b} .k2{font-size:32px;font-weight:500;fill:#3a3a37}
+ .k3{font:700 36px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;fill:#f0efec;text-anchor:start}
+ .k4{font-size:22px;font-weight:500;fill:#6b6a64}</style>
+</svg>
