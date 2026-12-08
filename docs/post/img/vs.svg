@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="284" viewBox="0 0 760 284" role="img"
+ aria-label="Replayed on the same 175 Claude Code tasks that ran past a minute. The time-left range held: a countdown 49%, asking the agent 70%, greg-eta 76%, against a 75% aim. Said under a minute with 2 or more minutes left: countdown 20% of tasks, the agent 13%, greg-eta 0%.">
+<style>
+ text{font:13px system-ui,-apple-system,"Segoe UI",sans-serif;fill:#52514e} .ti{font-size:17px;font-weight:650;fill:#0b0b0b}
+ .h{font-weight:600;fill:#0b0b0b} .t{font-size:12px} .v{fill:#0b0b0b;font-weight:600} .bg{fill:#fcfcfb}
+ .k{paint-order:stroke;stroke:#fcfcfb;stroke-width:5px} .bm{fill:#2a78d6} .bo{fill:#c9c8c2} .tg{stroke:#52514e;stroke-width:1.5;stroke-dasharray:4 4}
+ @media (prefers-color-scheme:dark){text{fill:#c3c2b7} .ti,.h,.v{fill:#f0efec} .bg{fill:#1a1a19} .bm{fill:#3987e5}
+  .bo{fill:#4a4a46} .tg{stroke:#c3c2b7} .k{stroke:#1a1a19}}
+</style>
+<rect width="760" height="284" rx="12" class="bg"/>
+<text x="24" y="36" class="ti">Right 3 times in 4. No false "almost done".</text>
+<text x="24" y="58">The same 175 of my Claude Code tasks that ran past a minute, replayed three ways</text>
+<text x="136" y="133" text-anchor="end" class="">a countdown</text><text x="136" y="167" text-anchor="end" class="">ask the agent</text><text x="136" y="201" text-anchor="end" class="v">greg-eta</text>
+<text x="150" y="96" class="h">ETA held (the task ended in range)</text><line x1="300.0" x2="300.0" y1="106" y2="212" class="tg"/><text x="300.0" y="230" class="t" text-anchor="middle">aim 75%</text><rect x="150" y="118" width="98.0" height="20" rx="3" class="bo"/><text x="256.0" y="133" class="k">49%</text><rect x="150" y="152" width="140.0" height="20" rx="3" class="bo"/><text x="298.0" y="167" class="k">70%</text><rect x="150" y="186" width="152.0" height="20" rx="3" class="bm"/><text x="310.0" y="201" class="k v">76%</text>
+<text x="460" y="96" class="h">Said &lt;1 min with 2+ min left</text><rect x="460" y="118" width="100.0" height="20" rx="3" class="bo"/><text x="568.0" y="133" class="k">20%</text><rect x="460" y="152" width="65.0" height="20" rx="3" class="bo"/><text x="533.0" y="167" class="k">13%</text><rect x="460" y="186" width="2.0" height="20" rx="3" class="bm"/><text x="468.0" y="201" class="k v">0%</text>
+<text x="24" y="262" class="t">countdown: the first range, only shrinking. ask the agent: its own range, asked each task. greg-eta 0.4.4. One developer.</text>
+</svg>

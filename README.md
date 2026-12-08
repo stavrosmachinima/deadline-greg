@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/greg.svg" width="480" alt="Greg, tapping his watch: 3pm sharp. 15 minutes, you hear me? Is it done yet?">
+  <img src="docs/post/img/band.svg" width="720" alt="A coding agent at work in the terminal, 1 minute 40 seconds in. Above the prompt, greg-eta shows: ETA 3-4 min.">
 </p>
 
 <h1 align="center">Deadline Greg</h1>
@@ -15,29 +15,90 @@
 </p>
 
 <p align="center">
-  <strong>An ETA for your coding agent, while it works.</strong><br>
-  <strong><code>⏳ ETA 3-4 min</code> &middot; aims to hold 3 times in 4 &middot; held 76% and 89% on two machines</strong><br>
-  <sub>Up front, nothing worked: over 1,003 timed tasks, the best honest ETA was 12x the real time. Once a task is
-  running, your own past tasks narrow it down. Calibrated on one developer so far.
+  <strong>A live ETA for your coding agent, in Claude Code, Codex and opencode.</strong><br>
+  <sub>Aims to hold 3 times in 4: held 76% live over 150 tasks. Calibrated on one developer so far.
   <a href="docs/post/i-timed-1000-agent-tasks.md">Writeup</a> &middot; <a href="experiments/">reproduce it</a>
   &middot; <a href="#time-your-own-agent">run it on your logs</a>.</sub>
 </p>
 
+Try it in Claude Code (other agents: [Install](#install)):
+
+```
+/plugin marketplace add stavrosmachinima/deadline-greg
+```
+```
+/plugin install greg-eta@greg
+```
+
 ---
+
+<p align="center">
+  <img src="assets/greg.svg" width="360" alt="Greg, tapping his watch: 3pm sharp. 15 minutes, you hear me? Is it done yet?">
+</p>
 
 Every company has a Greg.
 
 > "Is it done yet?"
 
-Your agent can't answer him. Ask it up front and it says "a few minutes". I timed 1,003 tasks to check: no
-keyword, no project, no similar past prompt, no local model got an honest ETA below 12x the real time. Once the task
-is running, it gets answerable.
+Your agent can't answer him. Ask it up front and it says "a few minutes". I timed 1,003 tasks to check: nothing
+in the prompt gets an honest ETA below 12x the real time. Once the task is running, it gets answerable.
 
-Deadline Greg is two plugins. **greg-eta** shows the time left beside your prompt in Claude Code, opencode or
-Codex, from your own history. **`/greg`** goes the other way: Greg sets the time, and the agent fits the work to it.
-`/greg` runs in Claude Code, opencode and Codex.
+Deadline Greg is two plugins, one for each thing Greg says:
+
+| | **greg-eta** | **deadline-greg** |
+|---|---|---|
+| Greg says | "Is it done yet?" | "You have 10 minutes." |
+| What it does | Shows the time left while the agent works | Gives the agent a deadline it sees and can't run past |
+| You type | Nothing. `/eta` shows how often it held | `/greg 10m <task>`, or "you have 10 minutes" |
+| Status | Calibrated: held 76% against a 75% aim | Experiment: not measured yet |
+
+Install one or both.
 
 ## Numbers
+
+<p align="center">
+  <img src="docs/post/img/vs.svg" width="760" alt="Replayed on the same 175 Claude Code tasks that ran past a minute. The time-left range held: a countdown 49%, asking the agent 70%, greg-eta 76%, against a 75% aim. Said under a minute with 2 or more minutes left: countdown 20% of tasks, the agent 13%, greg-eta 0%.">
+</p>
+
+**On other machines and agents.** The chart scores all three the same way, on one task set from my machine. Replayed
+with the plugin's own history filter instead, greg-eta held 76% on my work PC and 89% on my own machine, against a
+75% aim. 89% means too wide there, the safe way to miss. Replayed the same way on my
+opencode history (191 tasks, 74 past the first minute) and my Codex history (394 tasks, 211 past it), it held 76% on
+both. Live on my work PC, over 150 real tasks, it held 76%. Small samples, one person. Most tasks end inside the first minute, so before then it shows no number: a bare
+`⏳`, or `⏳ likely 1+ min` at an effort level where most of your past tasks ran longer. Method, tables and limits: [the writeup](docs/post/i-timed-1000-agent-tasks.md) and
+[the ETA findings](docs/research/2026-11-24-eta-findings.md).
+
+## greg-eta: the time left
+
+Past the first minute, greg-eta shows how long the running task still needs: in Claude Code in the band above the
+prompt, in opencode right of the prompt, in Codex in the status line. Before that, a bare `⏳` says it is timing.
+At an effort level where at least half of your past tasks (20 or more) ran past a minute, such as xhigh for me, it
+says `⏳ likely 1+ min` instead: replayed, right on 61% (Claude Code) and 72% (Codex) of the tasks that showed it.
+Words, not a number: a first-minute range told the quick tasks 11-27 times their real time left. It
+reads your own past tasks from the agent's own logs, on your machine. When a task runs long, the range goes up, not
+down: with long-tailed task lengths that is the honest answer. It moves steadily, not 2-4, 2-5, 2-4: each end is
+averaged over the two minutes either side of the time so far. The `optimism` setting picks how often the high end should
+hold: cautious 80%, balanced 75% (default), bold 70%. `/eta` shows how often it held for you. The setting and
+`/eta` are Claude Code only for now; opencode and Codex use balanced.
+
+## deadline-greg: the deadline (`/greg`)
+
+```
+> /greg 10m add rate limiting to the upload endpoint
+  ...
+  Greg: 8m 40s, on time. Was it done? /greg yes | partly | no
+```
+
+`/greg 10m <task>` gives your agent a deadline. Or just say it in the prompt: "you have 10 minutes", "within 1h",
+"15-minute deadline". The agent plans, guesses its own size (`Greg estimate: N tool calls`), sees the time left
+after each batch of tool calls, and can't call tools after zero. It ends with Done / Not done / What's left.
+`/greg stats` shows how your deadlines went.
+
+This one is an experiment. A deadline can make an agent cut corners: a [placebo-controlled study](https://arxiv.org/abs/2611.21614)
+found that enforcing a token budget cut solved tasks by 20 points. Whether `/greg` lands tasks on time *and* done
+is not measured yet. Your `/greg yes | partly | no` answers are that measurement.
+
+## Why not an ETA up front?
 
 <p align="center">
   <img src="docs/post/img/time-left.svg" width="760" alt="Minutes a task still needs, by minutes it has already run. The 1-in-10 line climbs from 6.8 to 26.7 minutes; the typical line from 43 seconds to 4.9 minutes; a countdown from the 90% ETA reaches zero at 7.4 minutes.">
@@ -57,49 +118,6 @@ Codex, from your own history. **`/greg`** goes the other way: Greg sets the time
 
 Every method stayed honest. None got close to a number you could plan with. A task is long because it takes many
 steps (8x spread), not slow ones (2x), and nothing in the prompt says how many.
-
-**While it runs.** greg-eta's range, replayed on each machine's own history: it held 76% on my work PC and 89% on
-my own machine, against a 75% aim. 89% means too wide there, the safe way to miss. Replayed the same way on my
-opencode history (191 tasks, 74 past the first minute) and my Codex history (394 tasks, 211 past it), it held 76% on
-both. Live on my work PC, over 150 real tasks, it held 76%. Small samples, one person. Most tasks end inside the first minute, so before then it shows no number: a bare
-`⏳`, or `⏳ likely 1+ min` at an effort level where most of your past tasks ran longer. Method, tables and limits: [the writeup](docs/post/i-timed-1000-agent-tasks.md) and
-[the ETA findings](docs/research/2026-11-24-eta-findings.md).
-
-## greg-eta: the time left
-
-```
-> refactor the upload handler and update its tests
-  ...
-                                                        ⏳ ETA 3-4 min
-```
-
-Past the first minute, greg-eta shows how long the running task still needs: in Claude Code in the band above the
-prompt, in opencode right of the prompt, in Codex in the status line. Before that, a bare `⏳` says it is timing.
-At an effort level where at least half of your past tasks (20 or more) ran past a minute, such as xhigh for me, it
-says `⏳ likely 1+ min` instead: replayed, right on 61% (Claude Code) and 72% (Codex) of the tasks that showed it.
-Words, not a number: a first-minute range told the quick tasks 11-27 times their real time left. It
-reads your own past tasks from the agent's own logs, on your machine. When a task runs long, the range goes up, not
-down: with long-tailed task lengths that is the honest answer. It moves steadily, not 2-4, 2-5, 2-4: each end is
-averaged over the two minutes either side of the time so far. The `optimism` setting picks how often the high end should
-hold: cautious 80%, balanced 75% (default), bold 70%. `/eta` shows how often it held for you. The setting and
-`/eta` are Claude Code only for now; opencode and Codex use balanced.
-
-## /greg: the deadline
-
-```
-> /greg 10m add rate limiting to the upload endpoint
-  ...
-  Greg: 8m 40s, on time. Was it done? /greg yes | partly | no
-```
-
-`/greg 10m <task>` gives your agent a deadline. Or just say it in the prompt: "you have 10 minutes", "within 1h",
-"15-minute deadline". The agent plans, guesses its own size (`Greg estimate: N tool calls`), sees the time left
-after each batch of tool calls, and can't call tools after zero. It ends with Done / Not done / What's left.
-`/greg stats` shows how your deadlines went.
-
-This one is an experiment. A deadline can make an agent cut corners: a [placebo-controlled study](https://arxiv.org/abs/2611.21614)
-found that enforcing a token budget cut solved tasks by 20 points. Whether `/greg` lands tasks on time *and* done
-is not measured yet. Your `/greg yes | partly | no` answers are that measurement.
 
 ## Time your own agent
 
@@ -130,7 +148,7 @@ shared cards I'll publish the combined numbers. Needs [uv](https://docs.astral.s
 /plugin install deadline-greg@greg
 ```
 
-Install one or both. Restart Claude Code after. `/greg` needs `python3` (3.9 or later).
+greg-eta is the ETA, deadline-greg is `/greg`. Install one or both. Restart Claude Code after. `/greg` needs `python3` (3.9 or later).
 
 **opencode** (tested on 1.14). Clone the repo:
 

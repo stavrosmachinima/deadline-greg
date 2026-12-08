@@ -82,8 +82,77 @@ def chart_svg():
 '''
 
 
+# One replay, results/agent_eta_2026-12-09.txt: the same 175 tasks past 60 s (author's machine) for all three.
+# countdown = 0.2.4 rule A (first range, only shrinks); greg-eta = band 0.4.4; ask the agent = its own range.
+# held = the high end covered the real end; early = showed 'ETA <1 min' with 2+ min left.
+VS = [("a countdown", 49, 20), ("ask the agent", 70, 13), ("greg-eta", 76, 0)]
+
+
+def vs_svg():
+    W, H, bx, bw, rh = 760, 284, 150, 200, 34  # bar origin, bar length at 100%, row height
+    def panel(x, title, i, unit_max, target=None):
+        rows = []
+        for r, (name, *v) in enumerate(VS):
+            y, val, me = 132 + r * rh, v[i], VS[r][0] == "greg-eta"
+            rows.append(f'<rect x="{x}" y="{y - 14}" width="{max(bw * val / unit_max, 2):.1f}" height="20" rx="3" '
+                        f'class="{"bm" if me else "bo"}"/><text x="{x + bw * val / unit_max + 8:.1f}" y="{y + 1}" '
+                        f'class="k{" v" if me else ""}">{val}%</text>')
+        tl = (f'<line x1="{x + bw * target / unit_max:.1f}" x2="{x + bw * target / unit_max:.1f}" y1="106" y2="{132 + 2 * rh + 12}" class="tg"/>'
+              f'<text x="{x + bw * target / unit_max:.1f}" y="{132 + 2 * rh + 30}" class="t" text-anchor="middle">aim {target}%</text>'
+              if target else "")
+        return f'<text x="{x}" y="96" class="h">{title}</text>{tl}{"".join(rows)}'
+    labels = "".join(f'<text x="{bx - 14}" y="{133 + r * rh}" text-anchor="end" class="{"v" if n == "greg-eta" else ""}">{n}</text>'
+                     for r, (n, *_) in enumerate(VS))
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" role="img"
+ aria-label="Replayed on the same 175 Claude Code tasks that ran past a minute. The time-left range held: a countdown 49%, asking the agent 70%, greg-eta 76%, against a 75% aim. Said under a minute with 2 or more minutes left: countdown 20% of tasks, the agent 13%, greg-eta 0%.">
+<style>
+ text{{font:13px system-ui,-apple-system,"Segoe UI",sans-serif;fill:#52514e}} .ti{{font-size:17px;font-weight:650;fill:#0b0b0b}}
+ .h{{font-weight:600;fill:#0b0b0b}} .t{{font-size:12px}} .v{{fill:#0b0b0b;font-weight:600}} .bg{{fill:#fcfcfb}}
+ .k{{paint-order:stroke;stroke:#fcfcfb;stroke-width:5px}} .bm{{fill:#2a78d6}} .bo{{fill:#c9c8c2}} .tg{{stroke:#52514e;stroke-width:1.5;stroke-dasharray:4 4}}
+ @media (prefers-color-scheme:dark){{text{{fill:#c3c2b7}} .ti,.h,.v{{fill:#f0efec}} .bg{{fill:#1a1a19}} .bm{{fill:#3987e5}}
+  .bo{{fill:#4a4a46}} .tg{{stroke:#c3c2b7}} .k{{stroke:#1a1a19}}}}
+</style>
+<rect width="{W}" height="{H}" rx="12" class="bg"/>
+<text x="24" y="36" class="ti">Right 3 times in 4. No false "almost done".</text>
+<text x="24" y="58">The same 175 of my Claude Code tasks that ran past a minute, replayed three ways</text>
+{labels}
+{panel(bx, "ETA held (the task ended in range)", 0, 100, 75)}
+{panel(bx + 310, "Said &lt;1 min with 2+ min left", 1, 40)}
+<text x="24" y="{H - 22}" class="t">countdown: the first range, only shrinking. ask the agent: its own range, asked each task. greg-eta 0.4.4. One developer.</text>
+</svg>
+'''
+
+
+def band_svg():
+    """The greg-eta band as Claude Code draws it: dim, right-aligned, above the prompt. Illustration, not a capture."""
+    W, H, cw = 760, 330, 8.43
+    lines = [("p", "> refactor the upload handler and update its tests"), ("", ""),
+             ("a", "● Read(src/upload/handler.ts)"), ("a", "● Edit(src/upload/handler.ts)"),
+             ("a", "● Bash(npm test -- upload)"), ("d", "  ⎿  14 passed, 2 failed"),
+             ("a", "● Edit(src/upload/handler.test.ts)"), ("w", "✻ Working… (1m 40s)")]
+    rows = "".join(f'<text x="24" y="{40 + i * 22}" class="{c}" xml:space="preserve">{escape(t)}</text>' for i, (c, t) in enumerate(lines))
+    eta, ey = "⏳ ETA 3-4 min", 40 + len(lines) * 22 + 8
+    ex = W - 24 - len(eta) * cw
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" role="img"
+ aria-label="A coding agent at work in the terminal, 1 minute 40 seconds in. Above the prompt, greg-eta shows: ETA 3-4 min.">
+<style>text{{font:14px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;fill:#c3c2b7}} .p{{fill:#f0efec}} .d{{fill:#8a8980}}
+ .w{{fill:#e8a26a}} .e{{fill:#f0efec;font-weight:700}} .c{{font:13px system-ui,-apple-system,"Segoe UI",sans-serif;fill:#7fb2f0}}
+ .box{{fill:none;stroke:#5a5a55;stroke-width:1.2}} .hl{{fill:none;stroke:#3987e5;stroke-width:1.5}}</style>
+<rect width="{W}" height="{H}" rx="12" fill="#1a1a19"/>
+{rows}
+<text x="{ex - 250}" y="{ey}" class="c">greg-eta: time left, from your past tasks →</text>
+<rect x="{ex - 8:.1f}" y="{ey - 17}" width="{len(eta) * cw + 16:.1f}" height="25" rx="6" class="hl"/>
+<text x="{ex:.1f}" y="{ey}" class="e">{eta}</text>
+<rect x="16" y="{ey + 18}" width="{W - 32}" height="40" rx="6" class="box"/>
+<text x="30" y="{ey + 43}" class="p">&gt; </text>
+</svg>
+'''
+
+
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "card.svg").write_text(card_svg())
     (OUT / "time-left.svg").write_text(chart_svg())
+    (OUT / "vs.svg").write_text(vs_svg())
+    (OUT / "band.svg").write_text(band_svg())
     print("wrote", *sorted(p.name for p in OUT.iterdir()))

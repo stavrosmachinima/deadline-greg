@@ -101,19 +101,19 @@ def ask(x):
     return None
 
 
-files = sorted(glob.glob(os.path.expanduser('~/.claude/projects/*/*.jsonl')), key=os.path.getmtime, reverse=True)
-T = []
-for f in files:  # register.tsx: newest first, stop once 600 tasks are in
-    if len(T) >= TARGET:
-        break
-    T += tasks_of(f)
-
 os.makedirs(os.path.dirname(CACHE), exist_ok=True)
 got = {}
 if os.path.exists(CACHE):
     for line in open(CACHE):
         r = json.loads(line)
         got[r['key']] = r
+CACHED = os.environ.get('CACHED_ONLY')  # CACHED_ONLY=1: only the tasks already asked, no new calls (the 2026-12-05 set)
+files = sorted(glob.glob(os.path.expanduser('~/.claude/projects/*/*.jsonl')), key=os.path.getmtime, reverse=True)
+T = []
+for f in files:  # register.tsx: newest first, stop once 600 tasks are in
+    if len(T) >= TARGET:
+        break
+    T += [x for x in tasks_of(f) if not CACHED or x['key'] in got]
 todo = [x for x in T if x['key'] not in got]
 failed = 0
 with cf.ThreadPoolExecutor(8) as ex, open(CACHE, 'a') as out:
@@ -189,6 +189,31 @@ def band(x):  # greg-eta 0.2.5+ as shipped
     return lambda t: fresh(s, t)
 
 
+def countdown(x):  # band_replay.py rule A, greg-eta 0.2.4: the first range, only shrinking; 'running' once passed
+    s, shown = loo(ALL, x['d']), [None]
+    def b(t):
+        f = fresh(s, t)
+        shown[0] = (min(shown[0][0], f[0]), min(shown[0][1], f[1])) if shown[0] and f else shown[0] or f
+        return shown[0] if shown[0] and t < shown[0][1] else None
+    return b
+
+
+def band_044(x, w=120):  # eta.ts bounds since 0.4.4: the band averaged over elapsed t-w..t+w in 10 s steps
+    s = loo(ALL, x['d'])
+    def b(t):
+        f = fresh(s, t)
+        if not f:
+            return None
+        rs = [f]
+        for k in range(TICK, w + 1, TICK):
+            later = fresh(s, t + k)
+            if not later or t - k < MIN_SHOW:
+                break
+            rs += [later, fresh(s, t - k)]
+        return sum(r[0] for r in rs) / len(rs), sum(r[1] for r in rs) / len(rs)
+    return b
+
+
 def hybrid(x):  # the band over the other tasks' durations rescaled to this task's agent median
     g, s = x['a'][0], ratios(x)
     return lambda t: (r := fresh(s, t / g)) and (r[0] * g, r[1] * g)
@@ -240,7 +265,8 @@ print(f"\nRank correlation of the agent's median with the real time: {rho:.2f} a
 print("\nIn flight, tasks over 60 s, every 10 s from 60 s (greg-eta's display). held = the high end covered the real end,\n"
       "over ticks with a number. false <1 min = tasks that showed 'ETA <1 min' with 2+ min left. skill = pinball on\n"
       "log(time left) against the band, on ticks where both show a number.\n")
-for name, m in (('band (greg-eta as shipped)', band), ('agent (its own range)', agent_raw),
+for name, m in (('band (greg-eta 0.2.5-0.4.3)', band), ('band 0.4.4 (smoothed +-2 min)', band_044),
+                ('countdown (0.2.4 rule A)', countdown), ('agent (its own range)', agent_raw),
                 ('hybrid (band x agent median)', hybrid), ('band of 100 similar guesses', similar_band)):
     in_flight(name, m)
 

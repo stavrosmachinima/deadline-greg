@@ -1,0 +1,52 @@
+# CACHED_ONLY=1 python3 experiments/agent_eta.py, run 2026-12-09: the 2026-12-05 task set, no new calls; adds the 0.4.4 band and the countdown
+602 tasks, 602 with an agent answer (0 failed this run), 175 of those over 60 s. Cost of the answers: $7.78 at list price.
+
+Up front. held = the real time was within the 75% / 90% time. x too wide = median of 90% time / real time.
+median miss = typical factor between the median given and the real time; bias above 1x = guesses too long.
+skill = pinball loss on log(time) at 50/75/90% against history; above 0 is better.
+
+All tasks:
+                                 held 75% held 90% 90% x too wide median miss   bias  skill
+history (all other tasks)             75%      90%           7.8x        2.6x  1.00x  +0.0%
+agent (opus asked)                    85%      91%           6.2x        3.0x  2.40x  +2.7%
+hybrid (agent median x history)       75%      90%           7.0x        1.8x  1.00x +13.6%
+history of 100 similar guesses        75%      90%           5.1x        1.9x  0.98x +25.8%
+
+Tasks over 60 s (the ones greg-eta shows an ETA for; up front nobody knows that yet):
+                                 held 75% held 90% 90% x too wide median miss   bias  skill
+history (all other tasks)             14%      66%           1.4x        5.4x  0.18x  +0.0%
+agent (opus asked)                    70%      82%           3.2x        2.2x  1.13x +27.7%
+hybrid (agent median x history)       48%      82%           3.3x        2.4x  0.47x +15.0%
+history of 100 similar guesses        36%      65%           1.8x        2.9x  0.34x +17.4%
+
+Rank correlation of the agent's median with the real time: 0.68 all tasks, 0.37 over 60 s.
+
+In flight, tasks over 60 s, every 10 s from 60 s (greg-eta's display). held = the high end covered the real end,
+over ticks with a number. false <1 min = tasks that showed 'ETA <1 min' with 2+ min left. skill = pinball on
+log(time left) against the band, on ticks where both show a number.
+
+band (greg-eta 0.2.5-0.4.3)      held  76% | no number  23% |  3.5 min wide | false <1 min   0% | skill vs band: low  +0.0%, high  +0.0%
+band 0.4.4 (smoothed +-2 min)    held  76% | no number  23% |  3.6 min wide | false <1 min   0% | skill vs band: low  +0.5%, high  +0.4%
+countdown (0.2.4 rule A)         held  49% | no number  38% |  2.9 min wide | false <1 min  20% | skill vs band: low -175.2%, high -53.1%
+agent (its own range)            held  70% | no number  27% |  5.0 min wide | false <1 min  13% | skill vs band: low -81.4%, high -23.5%
+hybrid (band x agent median)     held  93% | no number   8% | 11.1 min wide | false <1 min   0% | skill vs band: low  -7.3%, high -15.7%
+band of 100 similar guesses      held  76% | no number  23% |  3.7 min wide | false <1 min   0% | skill vs band: low  -0.2%, high  -0.8%
+
+Part 3: trivial or not in the first minute. 175 of 602 tasks (29%) run past 60 s; effort is known for 93%.
+AUC = chance a task over 60 s scores above one under it (0.5 = coin). flagged = share of all tasks with
+P(past 60 s) >= 50%; precision = of those, share that ran past 60 s; recall = share of tasks over 60 s flagged.
+early held = the early range's high end covered the real end, ticks every 10 s from 10 s to 60 s on flagged tasks.
+
+signals                      AUC  flagged  precision  recall  early held  min wide   at 10 s
+effort                      0.71      29%        56%     55%         75%       3.0   ETA 1-5 min
+length                      0.52       0%         0%      0%          0%       0.0   nothing
+previous                    0.62       5%        32%      6%         78%       2.1   ETA <2 min
+effort + previous           0.72      25%        55%     47%         76%       3.2   ETA 1-4 min
+effort + length + previous  0.77      21%        60%     43%         75%       2.9   ETA 2-5 min
+opus                        0.79      15%        71%     36%         76%       3.4   ETA 3-6 min
+effort + previous + opus    0.83      22%        69%     52%         75%       3.0   ETA 2-5 min
+
+Within one effort level (a user who never changes it gets no signal from effort). AUC of each score alone:
+    low/medium 106 tasks, 2 past 60 s: too few to score
+    high       279 tasks, 24% past 60 s | previous task over 60 s 0.53, prompt length 0.62, opus guess 0.79
+    xhigh/max  174 tasks, 56% past 60 s | previous task over 60 s 0.52, prompt length 0.60, opus guess 0.74
