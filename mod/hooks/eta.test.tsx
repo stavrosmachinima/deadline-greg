@@ -65,10 +65,11 @@ test('range follows the tasks still running, none past the history; task logged'
   expect(await band($)).toBe('⏳')             // first minute: a bare mark, no claim yet, but the mod is seen working
   await clock.advance(10_000)                  // 60 s: all 41 tasks > 60 s; median 280, 75% 390
   expect(await band($)).toBe('⏳ ETA 4-6 min')
-  // 200 s: tasks still running have median 350, 75% 420. A frozen 60 s band said 'ETA 1-3 min' here: right less
-  // than half the time in a replay of real history (bug report 2026-11-26, the band hit '<1 min' with 4.6 min left).
+  // 200 s: tasks still running have median 350, 75% 420; averaged over 120-280 s (as far as 20 still run), 348 and
+  // 421, so 2.46 min left at the median rounds to 2 (unsmoothed 2.5 rounded to 3). A frozen 60 s band said 'ETA 1-3
+  // min' here: right less than half the time in a replay of real history (bug report 2026-11-26, '<1 min' with 4.6 left).
   await clock.advance(140_000)
-  expect(await band($)).toBe('⏳ ETA 3-4 min')
+  expect(await band($)).toBe('⏳ ETA 2-4 min')
   for (const [i, input] of [{ subject: 'a' }, { subject: 'b' }, { subject: 'c' }, { taskId: '3', status: 'deleted' }, { taskId: '1', status: 'completed' }].entries())
     await $.tool.check({ tool: 'subject' in input ? 'TaskCreate' : 'TaskUpdate', input, tool_use_id: `t${i}` } as any)
   await $.tool.check({ tool: 'Bash', input: {}, tool_use_id: 'u2', agentId: 'sub' } as any)  // a subagent's call: not counted
@@ -122,8 +123,8 @@ test('steps are logged, not shown: the range stays the elapsed band', async ($, 
   await clock.advance(100_000)
   await s.done('1')
   await clock.advance(100_000)
-  await s.done('2')                               // 100 s a step, 3 left: the countdown said 2-4 min
-  expect(await band($)).toBe('⏳ ETA 3-4 min')
+  await s.done('2')                               // 100 s a step, 3 left: the countdown said 2-4 min too
+  expect(await band($)).toBe('⏳ ETA 2-4 min')
   await clock.advance(100_000)
   await s.done('3')                               // the countdown said 1-3 min
   expect(await band($)).toBe('⏳ running · 5m')
@@ -289,6 +290,21 @@ test('long bands add a done-by clock time, short ones do not', async () => {
   const now = new Date(2026, 10, 27, 15, 0, 0).getTime()  // local 15:00
   expect(status(60, Array(41).fill(1800), 0.75, now).text).toBe('ETA <29 min · ~15:30')
   expect(status(60, Array(41).fill(300), 0.75, now).text).toBe('ETA <4 min')
+})
+
+// 100 past tasks of 1 to 30 min, evenly spread on a log scale: a long tail. They drop out of the tasks still running
+// one at a time, so the quantiles step up while the clock counts down: unsmoothed, the high end went 14 15 14 15 (17
+// turns here; live logs 2026-12-07/08 showed one every 2 min on screen). Smoothed: 12 up to 15, then down to 11.
+test('the high end climbs, then counts down, never 14 > 15 > 14 min: the band is averaged over elapsed ±2 min', () => {
+  const past = Array.from({ length: 100 }, (_, i) => Math.round(60 * 1.035 ** i))
+  const his: number[] = []
+  for (let t = 60; t <= 1200; t += 10) {
+    const hi = status(t, past).text.match(/^ETA (?:<|\d+-)(\d+) min/)?.[1]
+    if (hi) his.push(Number(hi))
+  }
+  const moves = his.slice(1).map((h, i) => Math.sign(h - his[i]!)).filter(Boolean)
+  expect(his.length).toBeGreaterThan(50)
+  expect(moves.filter((m, i) => i > 0 && m !== moves[i - 1])).toEqual([-1])  // one turn: from climbing to counting down
 })
 
 test('hit rate: share of the time a range showed that the task ended by its high end', () => {

@@ -210,6 +210,100 @@ for name, pick, hi_p, every in RULES:
     print('    ' + ' | '.join(f"{k}: held {r[2] / r[1]:.0%}, number on {r[1] / r[0]:.0%} of ticks" for k, r in by_len.items()))
 print('\nB on the full history, at each elapsed minute:\n    ' +
       ' | '.join(f"{t // 60}m {label(fresh(ALL, t), t)}" for t in range(60, 481, 60)))
+
+
+# Part 1b: jitter. B's two quantiles step up as the past tasks still running drop out one at a time, while the clock
+# counts them down, so the minutes shown zigzag: live logs (2026-12-07/08) show the high end reversing 0.46-0.54 times
+# per minute on screen, and a climb undone within 60 s every 5-6 min (2-4 > 2-5 > 2-4).
+def smoothed(w, even=True):  # eta.ts bounds since 0.4.4 (w = SMOOTH_S): B averaged over elapsed t-w..t+w, 10 s
+    # steps; the window shrinks evenly to where B exists (from 60 s, while 20 past tasks still run). even=False: cut
+    # at 60 s on the left only, which tilts the mean up.
+    def b(s, t):
+        f = fresh(s, t)
+        rs = [f] if f else []
+        for k in range(TICK, w + 1, TICK):
+            later = f and fresh(s, t + k)
+            if not later or (even and t - k < MIN_SHOW):
+                break
+            rs += [later] + ([fresh(s, t - k)] if t - k >= MIN_SHOW else [])
+        return f and (sum(x[0] for x in rs) / len(rs), sum(x[1] for x in rs) / len(rs))
+    return b
+
+
+def climb_by(m):  # stateful, for comparison: the minutes shown go up only once the band is m min above them
+    def show(prev, raw):
+        r = mins(raw)
+        return r if prev is None or r <= prev or raw / 60 >= prev + m else prev
+    return show
+
+
+def reversals(vals):  # direction changes in a run of numbers; None breaks the run
+    n, last, prev = 0, None, None
+    for v in vals:
+        if v is None or prev is None:
+            last = None
+        elif v != prev:
+            n += last is not None and (v > prev) != last
+            last = v > prev
+        prev = v
+    return n
+
+
+def jitter(band, hold=None):
+    held = on = rev = lo_rev = undone = changes = lied = 0
+    by_len, by_eff = {k: [0, 0] for k in LENGTHS}, collections.defaultdict(lambda: [0, 0])
+    for x in LONG:
+        d, s, seq, lie = x['d'], loo(ALL, x['d']), [], False
+        state = {'lo': None, 'hi': None}
+        for t in range(MIN_SHOW, math.ceil(d), TICK):
+            b = band(s, t)
+            if not b or t >= b[1]:  # 'running · 7m'
+                seq.append(None)
+                state = {'lo': None, 'hi': None}
+                continue
+            lo, hi = b[0] - t, b[1] - t
+            if hold:
+                state = {'hi': hold(state['hi'], hi), 'lo': hold(state['lo'], lo) if lo >= 60 else None}
+                h, l = state['hi'], state['lo']
+            else:
+                h, l = mins(hi), mins(lo) if lo >= 60 else None
+            text = f'ETA <{h} min' if l is None or l >= h else f'ETA {l}-{h} min'
+            ok = d - t <= h * 60  # as eta.ts hitRate: time left within the high end shown
+            on += 1
+            held += ok
+            for row in (by_len[LENGTHS[0] if d <= 240 else LENGTHS[1] if d <= 390 else LENGTHS[2]],
+                        by_eff[x.get('eff') and EFF_GROUP.get(x['eff'], 'other')]):
+                row[0] += 1
+                row[1] += ok
+            lie |= h == 1 and d - t >= 120
+            seq.append((t, h, l, text))
+        lied += lie
+        rev += reversals([c and c[1] for c in seq])
+        lo_rev += reversals([c and c[2] for c in seq])
+        for i, (prev, cur) in enumerate(zip(seq, seq[1:]), 1):
+            if cur and prev:
+                changes += cur[3] != prev[3]
+                if cur[1] > prev[1]:  # undone: back to the old minutes or below within 60 s
+                    undone += any(n and n[1] <= prev[1] for n in seq[i + 1:i + 7])
+    m = on * TICK / 60
+    return dict(held=held / on, rev=rev / m, lo_rev=lo_rev / m, undone=undone / m * 60, changes=changes / m, lied=lied / len(LONG),
+                by_len={k: r[1] / r[0] for k, r in by_len.items() if r[0]},
+                by_eff={k: r[1] / r[0] for k, r in by_eff.items() if r[0] >= 300})
+
+
+EFF_GROUP = {'max': 'xhigh/max', 'xhigh': 'xhigh/max', 'high': 'high', 'medium': 'low/medium', 'low': 'low/medium'}
+print("\nPart 1b: jitter, read off the text shown (held: time left within the high end shown, as eta.ts hitRate).\n"
+      "reversals = times per minute on screen the high end (low end) changed direction; undone = climbs per hour on screen\n"
+      "back to the old minutes or below within 60 s; changes = text changes per minute.\n")
+print(f"{'rule':34} {'held':>4} {'reversals':>14} {'undone/h':>8} {'changes':>7} {'false <1':>8}   held by length | by effort")
+for name, band, hold in (('B, 0.2.5-0.4.3', fresh, None),
+                         *((f'B, smoothed +-{w} s' + ' (0.4.4)' * (w == 120), smoothed(w), None) for w in (60, 120, 180, 300)),
+                         *((f'B, smoothed +-{w} s, start kept', smoothed(w, False), None) for w in (120, 180)),
+                         ('B, climbs by 1 min (stateful)', fresh, climb_by(1))):
+    r = jitter(band, hold)
+    print(f"{name:34} {r['held']:4.0%} {r['rev']:7.2f} ({r['lo_rev']:4.2f}) {r['undone']:8.1f} {r['changes']:7.2f} {r['lied']:8.0%}   "
+          + ' '.join(f"{v:.0%}" for v in r['by_len'].values()) + ' | '
+          + ', '.join(f"{k} {v:.0%}" for k, v in sorted(r['by_eff'].items(), key=str)) + f" | at 60 s {label(band(ALL, 60), 60)}")
 if DUR:
     sys.exit()  # Part 2 needs effort, model and project, which only Claude transcripts carry
 
@@ -229,7 +323,7 @@ def describe(key):
         print(f"    {k:18} {len(ds):3} tasks, {len(l):3} over 60 s ({len(l) / len(ds):3.0%}){tail}")
 
 
-def pooled(x):  # B as shipped
+def pooled(x):  # B as shipped in 0.2.5-0.4.3, unsmoothed
     s = loo(ALL, x['d'])
     return lambda t: fresh(s, t)
 

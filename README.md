@@ -79,7 +79,8 @@ At an effort level where at least half of your past tasks (20 or more) ran past 
 says `⏳ likely 1+ min` instead: replayed, right on 61% (Claude Code) and 72% (Codex) of the tasks that showed it.
 Words, not a number: a first-minute range told the quick tasks 11-27 times their real time left. It
 reads your own past tasks from the agent's own logs, on your machine. When a task runs long, the range goes up, not
-down: with long-tailed task lengths that is the honest answer. The `optimism` setting picks how often the high end should
+down: with long-tailed task lengths that is the honest answer. It moves steadily, not 2-4, 2-5, 2-4: each end is
+averaged over the two minutes either side of the time so far. The `optimism` setting picks how often the high end should
 hold: cautious 80%, balanced 75% (default), bold 70%. `/eta` shows how often it held for you. The setting and
 `/eta` are Claude Code only for now; opencode and Codex use balanced.
 

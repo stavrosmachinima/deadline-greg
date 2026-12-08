@@ -99,11 +99,33 @@ export function quantile(xs: number[], p: number): number {
   return s[Math.min(s.length - 1, Math.max(0, Math.ceil(p * (s.length + 1)) - 1))]!
 }
 
-/** Done-by bounds (total active seconds) for a task still running at `elapsed`, or null if history is too thin. */
+export const SMOOTH_S = 120   // the band is averaged over elapsed ±2 min, see bounds
+
+/**
+ * Done-by bounds (total active seconds) for a task still running at `elapsed`, or null if history is too thin: the
+ * median and high end of the past tasks still running, averaged over elapsed ±SMOOTH_S in 10 s steps. Those tasks drop
+ * out one at a time, so unsmoothed each quantile stepped up while the clock counted it down, and the minutes shown went
+ * 2-4 > 2-5 > 2-4 (live, 2026-12-07/08: the high end turned once every 2 min on screen). The window shrinks evenly to
+ * where the band exists (from MIN_SHOW_S, while MIN_HISTORY tasks still run): cut on one side only, it tilts the mean.
+ * Replayed (experiments/band_replay.py Part 1b) on Claude Code, Codex and opencode: high end turns 0.3-1.8 per
+ * minute -> 0.00-0.03, held 76% each -> 76-77%, same range at 60 s.
+ */
 export function bounds(elapsed: number, history: number[], hiP = 0.75): { lo: number; hi: number } | null {
-  const still = history.filter(d => d > elapsed)
-  if (still.length < MIN_HISTORY) return null
-  return { lo: quantile(still, LOW_P), hi: quantile(still, hiP) }
+  const at = (t: number) => {
+    const still = history.filter(d => d > t)
+    return still.length < MIN_HISTORY ? null : [quantile(still, LOW_P), quantile(still, hiP)]
+  }
+  const mid = at(elapsed)
+  if (!mid) return null
+  let lo = mid[0]!, hi = mid[1]!, n = 1
+  for (let k = 10; k <= SMOOTH_S && elapsed - k >= MIN_SHOW_S; k += 10) {
+    const later = at(elapsed + k), earlier = at(elapsed - k)!  // earlier exists wherever mid does
+    if (!later) break
+    lo += earlier[0]! + later[0]!
+    hi += earlier[1]! + later[1]!
+    n += 2
+  }
+  return { lo: lo / n, hi: hi / n }
 }
 
 const mins = (s: number) => Math.max(1, Math.round(s / 60))
