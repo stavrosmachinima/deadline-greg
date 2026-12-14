@@ -407,6 +407,34 @@ task) flag as long? No model calls. `experiments/first_minute_flag.py` -> `exper
   replay did); nothing flags on opencode (max has 12 tasks, high 41% past 60 s). In Claude Code the words wait for the
   task's first model request, which carries its effort.
 
+## In flight, ask the agent at 60 s (2026-12-14): dropped
+
+Question: the 2026-12-05 replay gave the agent only its prompt. With its own work so far in view, does the agent
+know its time left better than the band? `experiments/inflight_eta.py` sends what the agent had done by 60 s (its
+tool calls, results and text, oldest first, long output cut) to Opus 5.5 (`claude -p`, effort medium, no tools, no
+hooks or plugins, no session saved) and asks for the median and the 75% / 90% time left. The method was fixed on the
+author's machine (175 replay tasks: the fit b = 0.49, q75 = 0.59), then frozen on 2026-12-13 for one look on new
+tasks: `HOST=work STAGE=fresh60` on the work PC, 210 tasks over 60 s (seed 13), started 2026-12-01 to 2026-12-11,
+history = that machine's newest 604 tasks, leave-one-out. Output: `experiments/results/inflight_eta_stage5_work.txt`.
+- **Widen-only:** the high end can only go up, to `t + band median left x exp(b z + q75)` (z = log of the agent's
+  median over the band's median left), never down. It is scored against the band with its top end raised until
+  the median width is the same, so the agent has to beat plain widening.
+- **Rule (frozen before the run):** pass if the 90% bootstrap interval of the edge in held is above 0 and there are no
+  more false `ETA <1 min` than with the band.
+
+| At 60 s, 210 tasks, every 10 s tick | held | median width | false `<1 min` |
+|---|---|---|---|
+| band 0.4.4 (top end 75%) | 78.0% | 2.1 min | 0% |
+| band, top end 84% (same width) | 86.7% | 4.3 min | 0% |
+| widen-only, one ask at 60 s | 86.9% | 4.4 min | 0% |
+
+- **Edge at the same width: +0.2%** (90% interval -1.4% to +1.9%). All 210 answered, $12.44 at list price.
+- **Verdict: dropped for good**, no retry. The agent's view of its own work adds nothing that a wider band doesn't.
+  The 84% band does not ship either: it is the same width-for-held trade the `optimism` setting already offers
+  (cautious = 80%), and it doubles the width for +8.7 points. Limits: one person's work PC over 10 days; a replay
+  without CLAUDE.md, the hidden reasoning or earlier turns beyond the previous prompt (a live agent might know more);
+  Opus at medium effort only.
+
 ## Sources (papers and claude-eta opened and checked 2026-11-24)
 
 - [arXiv 2604.22750](https://arxiv.org/abs/2604.22750): re-runs of one SWE-bench task, priciest ~2x the cheapest

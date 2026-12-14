@@ -1,0 +1,7 @@
+Work laptop: history 604 tasks from 2026-12-01, 252 over 60 s, 252 with a band at 60 s; need 210.
+Stage 5, one ask at 60 s, widen-only (work laptop, the one look): 210 of 210 tasks answered, 0 calls failed this run; started 2026-12-01 to 2026-12-11. Cost of the answers: $12.44 at list price.
+  band 0.4.4 (top end 75%)           held 78.0% |  2.1 min wide | false <1 min   0%
+  band, top end 84.0% (same width)   held 86.7% |  4.3 min wide | false <1 min   0%
+  widen-only, one ask at 60 s        held 86.9% |  4.4 min wide | false <1 min   0%
+Edge at the same width: +0.2% (90% interval -1.4% to +1.9%) on 210 tasks
+Decision (rule frozen 2026-12-13): DROP for good
