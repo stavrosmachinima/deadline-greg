@@ -381,7 +381,7 @@ was fixed before each stage.
   without text; no CLAUDE.md or earlier turns); one machine; Opus at medium effort.
 
 **Second session (2026-12-13): can greg-eta ask by itself, with a cheap automatic call? No, as things stand.**
-Rules in `docs/superpowers/specs/2026-12-13-inflight-agent-eta-pilot-design.md`, fixed before each stage.
+Rules fixed in local design notes before each stage, restated here.
 - **Pilot at 80 tasks** (`results/inflight_eta_pilot80.txt`, 169 answers, $15.93 in all): own range -3.3% (-26.6%
   to +16.0%), corrected -0.5% (-25.8% to +21.1%). Still unclear at 80: abandon, by the rule.
 - **Stage 3, the band nudged by the agent** (`results/inflight_eta_nudge.txt`, cached answers, no new call): the
