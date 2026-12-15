@@ -1,0 +1,23 @@
+Pilot: 40 of the 175 tasks over 60 s (seed 13), 84 checkpoint answers (0 calls failed this run). Cost of the answers: $7.71 at list price.
+Checkpoints answered: 60 s 40, 120 s 24, 240 s 17, 480 s 3
+
+Primary (decides): skill = 1 - pinball loss on log(time left) at the median and 75%, against greg-eta 0.4.4
+at the same checkpoints; 90% interval from 2000 resamples of the tasks. Above 0 is better than the band.
+
+agent, its own range                   skill -12.0%   90% interval -47.7% to +16.9%
+agent median x spread of the others    skill  -9.4%   90% interval -52.7% to +26.5%
+
+Decision (rule fixed before the run): UNCLEAR: rerun with N=80
+
+Not deciding. Rank correlation of the guessed time left with the real time left, per checkpoint, against the
+up-front guess (prompt only, 2026-12-05) on the same tasks:
+   60 s, 40 tasks: in flight +0.66 | up front +0.49
+  120 s, 24 tasks: in flight +0.24 | up front +0.20
+  240 s, 17 tasks: in flight +0.34 | up front +0.14
+
+Not deciding. greg-eta's display every 10 s from 60 s; the agent's latest answer counts down between
+checkpoints and shows nothing once its 75% time has passed. held = the high end covered the real end, over
+ticks with a number; false <1 min = tasks that showed 'ETA <1 min' with 2+ min left.
+  band 0.4.4               held  87% | no number   8% |  3.7 min wide | false <1 min   0%
+  agent, its own range     held  85% | no number   7% |  3.0 min wide | false <1 min   5%
+  agent median x spread    held  77% | no number  12% |  3.0 min wide | false <1 min  12%

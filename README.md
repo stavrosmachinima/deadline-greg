@@ -216,6 +216,11 @@ is running, roughly: greg-eta aims for 3 times in 4.
 Because a task that has run 10 minutes is more likely to be a long one. A countdown that ignores that is wrong
 exactly when you care. An earlier version froze the first range; it held 48% of the time.
 
+**Why does it still say a few minutes when the task finishes?**
+The low end of the range is the typical case: half of tasks finish before it. Nothing warns that the end is a minute
+away: of my tasks still running at 2 minutes, a third ended in the next minute; at 4 minutes, 1 in 8. A smaller
+number would be wrong most of the time, so greg-eta says `ETA <1 min` only when that holds 3 times in 4.
+
 **Does anything leave my machine?**
 Only what you send with `/eta feedback` or `/greg feedback`: your note and numbers, never prompts, files or project
 names. The `/greg` log names projects by a keyed hash. `greg audit` is under 300 lines of stdlib Python in

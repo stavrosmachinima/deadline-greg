@@ -1,0 +1,36 @@
+Stage 3, nudge, no new calls: 175 of the 175 tasks over 60 s (seed 13), 264 checkpoint answers (0 calls failed this run). Cost of the answers: $20.91 at list price.
+Checkpoints answered: 60 s 175, 120 s 51, 240 s 28, 480 s 10
+
+Primary (decides): skill = 1 - pinball loss on log(time left) at the median and 75%, against greg-eta 0.4.4
+at the same checkpoints; 90% interval from 2000 resamples of the tasks. Above 0 is better than the band.
+
+agent, its own range                   skill  -7.1%   90% interval -24.3% to  +8.3%
+agent median x spread of the others    skill  -2.9%   90% interval -21.8% to +13.0%
+band nudged by the agent               skill  +8.0%   90% interval  +0.3% to +14.6%
+control: band refit, no agent          skill  -0.4%   90% interval  -1.3% to  +0.3%
+nudged against the control             skill  +8.4%   90% interval  +0.9% to +14.9%
+slope b on all answers: 0.44 (0 = ignore the agent, 1 = trust it)
+   60 s, 175 answers: nudged  +9.8% | control  -0.8% | own range  -4.2%  (not deciding)
+  120 s,  51 answers: nudged  -6.0% | control  -0.6% | own range -32.2%  (not deciding)
+  240 s,  28 answers: nudged +13.0% | control  +0.8% | own range  +3.9%  (not deciding)
+  480 s,  10 answers: nudged +30.1% | control  +6.8% | own range +33.1%  (not deciding)
+
+Decision (rule fixed before the run): ABANDON the side call (needs +10% or more over the band with the low end above 0, and the low end against the control above 0)
+
+Not deciding. Rank correlation of the guessed time left with the real time left, per checkpoint, against the
+up-front guess (prompt only, 2026-12-05) on the same tasks:
+   60 s, 175 tasks: in flight +0.56 | up front +0.37
+  120 s, 51 tasks: in flight +0.43 | up front +0.41
+  240 s, 28 tasks: in flight +0.58 | up front +0.31
+  480 s, 10 tasks: in flight +0.84 | up front -0.06
+
+Not deciding. greg-eta's display every 10 s from 60 s; the agent's latest answer counts down between
+checkpoints and shows nothing once its 75% time has passed. held = the high end covered the real end, over
+ticks with a number; false <1 min = tasks that showed 'ETA <1 min' with 2+ min left.
+  band 0.4.4                held  76% | no number  23% |  3.6 min wide | false <1 min   0%
+  agent, its own range      held  86% | no number  14% |  4.0 min wide | false <1 min   9%
+  agent median x spread     held  77% | no number  17% |  4.2 min wide | false <1 min  13%
+  band nudged by the agent  held  60% | no number  20% |  3.2 min wide | false <1 min  15%
+  control: band refit, no   held  56% | no number  21% |  2.9 min wide | false <1 min  14%
+  nudged, on the live band  held  77% | no number  23% |  4.0 min wide | false <1 min   6%
+  control, on the live band held  78% | no number  23% |  4.4 min wide | false <1 min   0%

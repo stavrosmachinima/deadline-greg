@@ -1,0 +1,21 @@
+Stage 2, 60 s only: 135 of the 175 tasks over 60 s (seed 13), 135 checkpoint answers (0 calls failed this run). Cost of the answers: $7.37 at list price.
+Checkpoints answered: 60 s 135
+
+Primary (decides): skill = 1 - pinball loss on log(time left) at the median and 75%, against greg-eta 0.4.4
+at the same checkpoints; 90% interval from 2000 resamples of the tasks. Above 0 is better than the band.
+
+agent, its own range                   skill  -8.8%   90% interval -28.9% to  +9.9%
+agent median x spread of the others    skill  -3.8%   90% interval -25.6% to +16.4%
+
+Decision (rule fixed before the run): ABANDON (neither passed: +10% or more with the low end above 0)
+
+Not deciding. Rank correlation of the guessed time left with the real time left, per checkpoint, against the
+up-front guess (prompt only, 2026-12-05) on the same tasks:
+   60 s, 135 tasks: in flight +0.53 | up front +0.33
+
+Not deciding. greg-eta's display every 10 s from 60 s; the agent's latest answer counts down between
+checkpoints and shows nothing once its 75% time has passed. held = the high end covered the real end, over
+ticks with a number; false <1 min = tasks that showed 'ETA <1 min' with 2+ min left.
+  band 0.4.4               held  73% | no number  26% |  3.6 min wide | false <1 min   0%
+  agent, its own range     held  84% | no number  17% |  5.0 min wide | false <1 min  10%
+  agent median x spread    held  69% | no number  27% |  3.3 min wide | false <1 min  19%

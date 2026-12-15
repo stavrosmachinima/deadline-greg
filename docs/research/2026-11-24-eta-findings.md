@@ -360,6 +360,99 @@ flagged tasks from 10 s. AUC (0.5 = coin) for "runs past 60 s":
   the free signals in the shared `status()` after Wave 4; Opus only if a ~$0.01, ~3 s call per prompt is
   acceptable. Sonnet untested. Gain at best: the ETA ~50 s earlier on about half the long tasks.
 
+## Ask the agent mid-task, after it has read the code? (2026-12-13): no
+
+The 2026-12-05 test asked a separate Opus that saw only the prompt. `experiments/inflight_eta.py` replays the gap:
+the transcript up to a checkpoint (the agent's text, stored thinking, tool calls and results; 4K characters a
+result, 200K in all) goes to Opus 5.5 (medium, no tools) as its own work so far, for the time left (median, 75%,
+90%). Same 175 tasks over 60 s; skill = pinball on log(time left) at the median and 75% against the 0.4.4 band at
+the checkpoint, 90% interval from resampling tasks; continue only at +10% or more with the low end above 0. The rule
+was fixed before each stage.
+- **Pilot, 40 tasks at 60 s, 2, 4 and 8 min** (`results/inflight_eta_pilot.txt`, $7.71): its own range -12%
+  (-48% to +17%); corrected for its lean (it guesses about 2x too long) -9%. From 2 min on it is clearly worse:
+  -46% (-100% to -5%). At 60 s alone +10% / +17%, but found after looking.
+- **Stage 2, 60 s only, the other 135 tasks, correction fixed from the pilot** (`results/inflight_eta_at60.txt`,
+  $7.37): own range -8.8% (-28.9% to +9.9%), corrected -3.8% (-25.6% to +16.4%). The pilot's 60 s gain did not
+  hold. `ETA <1 min` with 2+ min left: 10% / 19% of tasks (band 0%).
+- It does rank tasks better than the prompt-only guess (at 60 s, 0.53 vs 0.33 on the 135), but not well enough to
+  beat the band, which knows how long the past tasks still running at that point took.
+- **Verdict:** abandon. The data rule out a +10% gain for its own range, and allow at most +16% for the corrected
+  one, at a model call per task over 60 s. Limits: a replay, not the live agent (most thinking blocks are stored
+  without text; no CLAUDE.md or earlier turns); one machine; Opus at medium effort.
+
+**Second session (2026-12-13): can greg-eta ask by itself, with a cheap automatic call? No, as things stand.**
+Rules in `docs/superpowers/specs/2026-12-13-inflight-agent-eta-pilot-design.md`, fixed before each stage.
+- **Pilot at 80 tasks** (`results/inflight_eta_pilot80.txt`, 169 answers, $15.93 in all): own range -3.3% (-26.6%
+  to +16.0%), corrected -0.5% (-25.8% to +21.1%). Still unclear at 80: abandon, by the rule.
+- **Stage 3, the band nudged by the agent** (`results/inflight_eta_nudge.txt`, cached answers, no new call): the
+  band's median time left moved by b x log(agent / band), b fit leaving the scored task out (0.44); its spread
+  refit the same way. 264 answers: **+8.0% (+0.3% to +14.6%)**; the same refit without the agent -0.4%. Real but
+  under +10%: abandon. On the live display it holds about as often as the band (77% vs 76%), 0.4 min wider, and
+  shows a false `ETA <1 min` on 6% of tasks (band 0%).
+- **Stage 4, a fork of the real session** (`results/inflight_eta_fork.txt`, $18.79 for 62 answers, about $22 with
+  the spike and re-asks): `claude -p --resume --fork-session` on a copy of the session cut at the checkpoint, from
+  the task's prompt, real model and effort, the agent's thinking by signature, CLAUDE.md, hooks off, no tool run,
+  the copy deleted after the call. A tool still running at the checkpoint gets a stand-in result. 39 Opus 5.5
+  tasks of the pilot 40, 60 s and 2 min: own range -10.4% (-37.1% to +11.2%), nudged +3.9% (-24.3% to +24.3%),
+  fork against the replay -2.4%. UNCLEAR; the rule's next 40 tasks (~$18, past the $25 agreed) were not run: the user chose to stop and abandon.
+- **Across checkpoints it splits** (found after looking, not deciding): at 60 s the nudge helps in both the replay
+  (175 tasks, +9.9%, +1.1% to +17.8%) and the fork (39 tasks, +20.5%, -2.1% to +35.2%); at 2 min it hurts
+  (replay -6.0%, fork -41.9%). The agent gets more confident just as it gets wrong.
+- **What users would see** with one ask at 60 s, on the live band: replay 81% held vs the band's 76%, but 5.3 min
+  wide vs 3.6, and a false `ETA <1 min` on 5% of tasks; the same refit without the agent holds 78% at 4.7 min and
+  0%. Most of the held gain is the wider band, not the agent. Fork: 85% vs 88%, 4.9 vs 3.6 min, 3% false.
+- **Cost per ask:** side call (replay) about $0.05-0.08 on Opus; task-only fork about $0.30 (first ask $0.56, a
+  second ask of the same task reads its cache); a whole-session fork $0.44 cold, $0.02 warm. A product would be
+  cheap only if its fork reads the running agent's own cache, which is not verified. Each ask also spends the
+  user's usage limit (this run hit the 5-hour limit once).
+- **Verdict:** the agent knows something at 60 s that the band does not, but too little to pay for itself: on the
+  display it buys a wider band and the false `ETA <1 min` that the band never shows. Worth reopening only as a
+  one-ask-at-60-s design that can widen the band and never narrow it, tested on fresh tasks.
+- **Widen-only, one ask at 60 s** (designed after the results, cached answers, not deciding): band's low end kept,
+  high end = max(band, nudged). Replay, 175 tasks: 88% held, 6.1 min wide, 0% false `<1 min`; the plain band needs
+  ~8.4 min for 88% (top end at 80%: 81%, 5.1 min; 85%: 86%, 7.0 min; 90%: 91%, 10.4 min), so ~2 min narrower at the
+  same held. Fork, 39 tasks: 94% at 5.4 min vs the band's ~92.5% at that width, a small edge. Only a gain for a
+  higher-held setting; at the 75% default it can only widen. Confirming needs fresh tasks with the fit frozen: 63
+  over 60 s since 2026-12-05 (~$4 of side calls), likely too few to settle a ~4-point edge.
+  **Frozen as stage 5** (spec, 2026-12-13): `STAGE=fresh60` waits for the first 210 tasks over 60 s after the
+  2026-12-05 set (about early January 2027, ~$12), then scores once: PASS (low end above 0) = opt-in cautious
+  mode, else drop for good. `REHEARSE=1` on the old 175 reproduces +4.1% (+0.9% to +7.7%).
+  **Moved to the work laptop** (spec "Stage 5 amendment", 2026-12-13, before any work answer): its own history,
+  which no fit or stage has seen, is ready now. `HOST=work STAGE=fresh60` there: newest files until 600+ tasks and
+  210+ over 60 s (band leave-one-out), test = first 210 over 60 s by seed-13 shuffle, counts only until `GO=1`.
+  Only the printed numbers come back; no work transcript leaves that machine. That run is the one look: PASS =
+  build the opt-in mode, and the desktop January run becomes its pre-release check; DROP = drop for good, no
+  desktop retry. Desktop transcripts are now kept 365 days (`cleanupPeriodDays`), so the 602 set survives.
+  **Result (work laptop, 2026-12-14): DROP for good.** 210 work tasks over 60 s: widen-only 86.9% held at 4.4 min
+  vs the band widened to the same width 86.7% at 4.3 min, edge +0.2% (-1.4% to +1.9%), 0% false `<1 min`, $12.44.
+  No opt-in mode, no desktop January run. Full table: "In flight, ask the agent at 60 s (2026-12-14)" below.
+
+## Why the band never says the end is near (2026-12-13): by design, keep it
+
+**Question (the user):** when a task finishes, the screen almost always still shows a range of a few minutes.
+Should the band take a risk on a smaller number, right less often but able to say "almost done"?
+**Answer: no.** The band knows only how long the task has run. Share of the tasks still running at t that end
+within the next 60 s (the 601 newest tasks `experiments/band_replay.py` loads, author's Claude Code, desktop):
+
+| Still running at | 1 min | 2 min | 3 min | 4 min | 6 min | 8 min |
+|---|---|---|---|---|---|---|
+| Ends in the next 60 s | 37% | 33% | 24% | 12% | 11% | 8% |
+| Median time left | 1.6 min | 2.2 min | 2.7 min | 3.0 min | 3.8 min | 3.6 min |
+
+- The chance never passes 37% and falls as the task runs, while the time left grows (the long tail). The moment a
+  task ends looks the same as a moment with minutes left, so no choice of quantile can say "almost done".
+- A risky `ETA <1 min` would be wrong 63% of the time at best, about 90% after 4 min. Tried twice and dropped:
+  the step countdown (0.2.7-0.2.9) and the in-flight agent ETA (section above), both showed false `<1 min`.
+- A lower number is not a bet that sometimes pays off: with the same information, the true quantile has the lowest
+  pinball loss, and any other number adds error.
+- The band already takes the 50/50 risk: its low end is the median (`LOW_P = 0.5`), so half the tasks end before
+  it, and a task that ends while the screen says `2-4 min` is expected. `held` (76%) checks only the high end, so
+  compare designs on pinball loss too (the replays above do), not on held alone.
+- **Wording:** `ETA ~2 min (≤4)` was proposed to show that the low end is a 50/50; the user found it hard to read.
+  Keep `ETA 2-4 min`; the README FAQ explains the low end.
+- **Reopen only** with a signal that tells "about to end" from "mid-work", replayed against the band. Lowering the
+  numbers is not an option.
+
 ## First minute with free signals, in all three agents (2026-12-06): no-go
 
 Question: should greg-eta show a range before 60 s for tasks that free signals (effort, prompt length, previous
