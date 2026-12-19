@@ -3,7 +3,7 @@ name = "deadline-greg"
 version = "0.1.0"
 description = "Time your AI agent's tasks from its own local logs. No keys, no network."
 requires-python = ">=3.10"
-license = "MIT"
+license = "AGPL-3.0-only"
 dependencies = []
 
 [project.scripts]

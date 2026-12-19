@@ -11,7 +11,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/works%20with-Claude%20Code%20%7C%20opencode%20%7C%20Codex-111111?style=flat-square" alt="Works with Claude Code, opencode and Codex">
   <img src="https://img.shields.io/badge/your%20logs-stay%20on%20your%20machine-111111?style=flat-square" alt="Your logs stay on your machine">
-  <img src="https://img.shields.io/badge/license-MIT-111111?style=flat-square" alt="MIT license">
+  <img src="https://img.shields.io/badge/license-AGPL--3.0-111111?style=flat-square" alt="AGPL-3.0 license">
 </p>
 
 <p align="center">
@@ -258,4 +258,4 @@ node --test plugin/opencode/greg.test.js                   # /greg in opencode
 
 ## License
 
-[MIT](LICENSE). Short enough to read before 3pm.
+[AGPL-3.0-only](LICENSE). Commercial licenses are available on request. Contributions need a signed [CLA](CLA.md).
