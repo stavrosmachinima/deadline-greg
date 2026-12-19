@@ -11,7 +11,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/works%20with-Claude%20Code%20%7C%20opencode%20%7C%20Codex-111111?style=flat-square" alt="Works with Claude Code, opencode and Codex">
   <img src="https://img.shields.io/badge/your%20logs-stay%20on%20your%20machine-111111?style=flat-square" alt="Your logs stay on your machine">
-  <img src="https://img.shields.io/badge/license-AGPL--3.0-111111?style=flat-square" alt="AGPL-3.0 license">
+  <img src="https://img.shields.io/badge/license-PolyForm%20NC-111111?style=flat-square" alt="PolyForm Noncommercial license">
 </p>
 
 <p align="center">
@@ -258,4 +258,6 @@ node --test plugin/opencode/greg.test.js                   # /greg in opencode
 
 ## License
 
-[AGPL-3.0-only](LICENSE). Commercial licenses are available on request. Contributions need a signed [CLA](CLA.md).
+Source-available under the [PolyForm Noncommercial License 1.0.0](LICENSE): free for noncommercial use; commercial use needs written permission. Contributions need a signed [CLA](CLA.md).
+
+Text and data mining rights, including for training AI models, are reserved under Article 4(3) of Directive (EU) 2019/790. Commercial AI training needs written permission.

@@ -5,7 +5,7 @@
   "author": {
     "name": "stavrosmachinima"
   },
-  "license": "AGPL-3.0-only",
+  "license": "PolyForm-Noncommercial-1.0.0",
   "hooks": "./codex/hooks.json",
   "mcpServers": {
     "greg-eta": {
